@@ -1,0 +1,686 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Galaxy Archive</title>
+<meta name="claude:search" content="Galaxy Archive ist eine deutschsprachige Star-Wars-Fanseite mit Planetenkarte, Lichtschwert-Duell, Lexikon, Quiz und Raumschiff-Hangar. Dunkler Weltraum mit Sternen und Hologramm-Fenstern, dazu versteckte Easter Eggs.">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;900&family=Exo+2:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#05070D;--bg2:#101827;--blue:#36BFFF;--gold:#FFC857;--red:#FF3030;--text:#F1F4F8;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);color-scheme:dark}
+:root[data-theme=light]{--bg:#EEF4FB;--bg2:#fff;--blue:#0670A8;--gold:#8A5A00;--red:#C41414;--text:#101827;color-scheme:light}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 'Exo 2',sans-serif}
+canvas#sky{position:fixed;inset:0;width:100%;height:100%;z-index:-1}
+h1,h2,h3{font-family:Orbitron,sans-serif;line-height:1.2}
+nav{display:flex;flex-wrap:wrap;gap:6px;padding:10px;justify-content:center}
+button,select,input{font:inherit;color:var(--text);background:var(--bg2);border:1px solid var(--blue);border-radius:20px;padding:6px 14px}
+button{cursor:pointer}button:hover,button.on{box-shadow:0 0 14px var(--blue)}
+main{max-width:860px;margin:auto;padding:12px 16px 120px}
+section{display:none}section.show{display:block}
+.hero{text-align:center;padding:14vh 0}.hero h1{font-size:clamp(2rem,9vw,4.5rem);text-shadow:0 0 24px var(--blue);margin:0 0 24px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.card,.panel{background:color-mix(in srgb,var(--bg2) 85%,transparent);border:1px solid var(--blue);border-radius:18px;padding:14px;text-align:left}
+.panel{margin-top:14px}.card{border-radius:18px}
+.orb{display:block;width:62px;height:62px;border-radius:50%;margin:0 auto 8px;box-shadow:inset -14px -10px 20px #000a}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;align-items:center}
+#game{width:100%;max-width:480px;display:block;margin:auto;border:1px solid var(--blue);border-radius:18px;touch-action:manipulation}
+#droid{position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));display:flex;gap:8px;align-items:flex-end;z-index:5}
+#bot{width:52px;height:60px;border:0;background:none;padding:0;animation:bob 2s ease-in-out infinite}
+#say{max-width:230px;font-size:.85rem;padding:10px}
+#ship{position:fixed;top:20%;left:-240px;z-index:4;pointer-events:none;opacity:0;width:clamp(150px,28vw,240px);height:auto;filter:drop-shadow(0 8px 10px #0009) drop-shadow(0 0 8px #36BFFF55)}.thrust{transform-origin:62px 50px;animation:burn .12s ease-in-out infinite alternate}.blink{animation:blink 1s steps(2,start) infinite}@keyframes burn{to{transform:scaleX(1.25);opacity:.8}}@keyframes blink{to{visibility:hidden}}
+#ship.fly{animation:fly 6s cubic-bezier(.35,.1,.65,.9)}
+@keyframes fly{0%{left:-240px;opacity:1;transform:translateY(30px) rotate(-6deg) scale(.7)}50%{transform:translateY(-10px) rotate(0) scale(1)}100%{left:110%;opacity:1;transform:translateY(-45px) rotate(-7deg) scale(1.15)}}
+@keyframes bob{50%{transform:translateY(-6px)}}
+body.order66{filter:sepia(1) hue-rotate(-50deg) saturate(4)}body.retro{filter:sepia(.8) contrast(1.2)}
+body.vader{box-shadow:inset 0 0 120px var(--red);min-height:100vh}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+#stage{position:relative;aspect-ratio:4/3;border:1px solid var(--blue);border-radius:18px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;color:#fff}
+#view canvas{width:100%!important;height:100%!important;display:block}
+#top{position:absolute;top:8px;right:8px;display:flex;gap:6px;z-index:2}#top button{background:#101827cc;color:#fff}#again{display:none}
+#stage.full{position:fixed;inset:0;z-index:50;width:100%;height:100%;aspect-ratio:auto;border:0;border-radius:0;background:#05070D}.full #again{display:block}.full #stick,.full #pad{margin:0 env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
+.full #top,.full #hud{margin-top:env(safe-area-inset-top,0)}
+#hud{position:absolute;top:50px;left:0;right:0;text-align:center;text-shadow:0 0 6px #000;pointer-events:none;padding:0 8px}
+#stick{position:absolute;left:12px;bottom:12px;width:96px;height:96px;border-radius:50%;background:#fff2;border:1px solid #fff8}
+#stick i{position:absolute;left:30px;top:30px;width:36px;height:36px;border-radius:50%;background:#36BFFF}
+#pad{position:absolute;right:8px;bottom:8px;display:flex;gap:6px;align-items:flex-end}
+#pad button{width:56px;height:56px;border-radius:50%;padding:0;background:#101827cc;color:#fff;line-height:1}#pad small{display:block;font-size:10px}
+@media(max-width:500px){#stage{aspect-ratio:3/4}}
+#top{position:absolute;right:8px;top:54px;display:flex;gap:6px}#top button{background:#101827cc;color:#fff}#fsgo{display:none}
+#stage.full,#stage.full #view{cursor:none}#stage.full button{cursor:pointer}#hud{text-shadow:0 0 3px #000,0 1px 4px #000}
+#stage.full.free,#stage.full.free #view{cursor:default}
+.hero{padding:6vh 0 0}.hero h1{margin:0 0 12px;background:linear-gradient(90deg,var(--blue),var(--text),var(--gold),var(--blue));background-size:300%;-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 0 14px #36BFFF88);animation:shine 9s linear infinite}
+@keyframes shine{to{background-position:300%}}.kicker{letter-spacing:.5em;color:var(--gold);font:600 .8rem Orbitron,sans-serif;margin:0 0 8px}
+.planet{width:130px;height:130px;border-radius:50%;margin:0 auto 26px;background:radial-gradient(circle at 32% 30%,#9fe4ff,#2a6fc4 40%,#0b1c3d 75%);box-shadow:0 0 50px #36BFFF77;position:relative;animation:bob 6s ease-in-out infinite}
+.planet:after{content:"";position:absolute;left:-35px;right:-35px;top:45px;height:40px;border:4px solid var(--gold);border-top-color:transparent;border-radius:50%;transform:rotate(-14deg)}
+.mid{justify-content:center}#enter{background:linear-gradient(90deg,#1877b8,#36BFFF);color:#fff;font-weight:600;padding:12px 26px;box-shadow:0 0 22px #36BFFF99}#quick{border-color:var(--gold);padding:12px 20px}
+.stats{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:22px 0 34px}.stats div{min-width:110px;border:1px solid var(--blue);border-radius:14px;padding:8px 14px;background:var(--bg2)}.stats b{display:block;font:900 1.5rem Orbitron,sans-serif;color:var(--gold)}
+.tiles .card{text-align:center;padding:18px 10px;transition:transform .2s,box-shadow .2s}.tiles .card:hover{transform:translateY(-5px)}.tiles span{display:block;font-size:2rem}.tiles small{display:block;opacity:.8}
+.today{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:20px;text-align:left}.today .panel{margin:0}
+.globe{display:block;width:100%;max-width:120px;margin:0 auto 6px}.pdetail .globe{max-width:280px}.pdetail li{margin:4px 0}
+#q{width:100%}#entries{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}.person{display:flex;align-items:center;gap:10px;padding:10px;transition:transform .2s}.person:hover{transform:translateY(-3px)}.person small{display:block;color:var(--gold)}.ava{width:52px;height:52px;flex:none}
+.profile{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:12px}.profile>.ava{width:120px;height:120px}.profile>div{flex:1;min-width:200px}.profile h3{margin:0}.profile dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}.profile dt{color:var(--blue)}.profile dd{margin:0}.profile i{display:inline-block;width:28px;height:8px;border-radius:4px;margin-right:8px}
+#holo{height:230px;perspective:800px;display:flex;align-items:center;justify-content:center;--glow:8px}.cube{width:100px;height:100px;position:relative;transform-style:preserve-3d;animation:spin 12s linear infinite}@keyframes spin{from{transform:rotateX(-25deg) rotateY(0)}to{transform:rotateX(-25deg) rotateY(360deg)}}.cube i{position:absolute;inset:0;border:3px solid var(--gold);border-radius:8px;background:radial-gradient(circle,#bff0ff 0 8%,#36BFFFaa 9% 20%,transparent 21%),repeating-linear-gradient(45deg,#0b2a45cc 0 9px,#36BFFF66 9px 11px);box-shadow:0 0 var(--glow) #36BFFF;transition:transform 1.4s cubic-bezier(.3,1.3,.5,1),opacity 1.4s}.cube b{position:absolute;inset:28px;border-radius:50%;background:radial-gradient(circle,#fff,#36BFFF 55%,transparent 72%);opacity:0;transition:opacity 1s .4s,transform 1.4s .3s}.cube i:nth-child(1){transform:rotateY(0deg) translateZ(50px)}.open .cube i:nth-child(1){transform:rotateY(0deg) translateZ(105px) rotateZ(45deg);opacity:.75}.cube i:nth-child(2){transform:rotateY(180deg) translateZ(50px)}.open .cube i:nth-child(2){transform:rotateY(180deg) translateZ(105px) rotateZ(45deg);opacity:.75}.cube i:nth-child(3){transform:rotateY(90deg) translateZ(50px)}.open .cube i:nth-child(3){transform:rotateY(90deg) translateZ(105px) rotateZ(45deg);opacity:.75}.cube i:nth-child(4){transform:rotateY(-90deg) translateZ(50px)}.open .cube i:nth-child(4){transform:rotateY(-90deg) translateZ(105px) rotateZ(45deg);opacity:.75}.cube i:nth-child(5){transform:rotateX(90deg) translateZ(50px)}.open .cube i:nth-child(5){transform:rotateX(90deg) translateZ(105px) rotateZ(45deg);opacity:.75}.cube i:nth-child(6){transform:rotateX(-90deg) translateZ(50px)}.open .cube i:nth-child(6){transform:rotateX(-90deg) translateZ(105px) rotateZ(45deg);opacity:.75}.open .cube b{opacity:1;transform:scale(1.8);box-shadow:0 0 70px 30px #36BFFF88}#secret{text-align:center;color:var(--gold);font-weight:600;min-height:1.5em}#levels{justify-content:center}
+#ships{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}.ship{border-color:var(--c);transition:transform .2s,box-shadow .2s}.ship:hover,.item:hover{transform:translateY(-4px);box-shadow:0 0 18px #36BFFF55}.bay{background:repeating-linear-gradient(0deg,transparent 0 11px,#36BFFF18 11px 12px),repeating-linear-gradient(90deg,transparent 0 11px,#36BFFF18 11px 12px);border-radius:12px}.bay svg{width:100%;display:block}.ship h3{margin:8px 0 2px}.tag{color:var(--c);font-size:.85rem}
+.shophead{justify-content:space-between}#wallet b{font:900 2rem Orbitron,sans-serif;color:var(--gold)}#gift{border-color:var(--gold)}#items,#daydeal{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}.item{display:flex;flex-direction:column;align-items:center;text-align:center;position:relative;transition:transform .2s}.item p{flex:1}.item h3{margin:8px 0 0;font-size:1rem}.ic{width:72px;height:72px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:2rem;border:2px solid var(--c);box-shadow:0 0 18px var(--c),inset 0 0 18px var(--c)}
+.item.sale{border:2px solid var(--gold)}.item em{position:absolute;top:-9px;right:10px;background:var(--gold);color:#05070D;font:700 .7rem Orbitron,sans-serif;font-style:normal;padding:2px 8px;border-radius:8px}.item.owned{background:#36BFFF22}button:disabled{opacity:.55;cursor:default;box-shadow:none}
+.bar{height:10px;border-radius:6px;background:#36BFFF22;margin:8px 0;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--blue),var(--gold))}.medal{text-align:center;opacity:.6}.medal span{display:block;font-size:2.2rem}.medal small{display:block}.medal.got{opacity:1;border:2px solid var(--gold);box-shadow:0 0 16px #FFC85755}
+section.show{animation:fade .45s ease}@keyframes fade{from{opacity:0;transform:translateY(12px)}}button{transition:transform .12s,box-shadow .2s}button:active{transform:scale(.95)}button:focus-visible,li:focus-visible{outline:2px solid var(--gold);outline-offset:2px}nav{position:sticky;top:env(safe-area-inset-top,0);z-index:6;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(8px)}
+.toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:60;background:var(--bg2);border:2px solid var(--gold);border-radius:14px;padding:10px 18px;box-shadow:0 0 24px #FFC85788;animation:fade .4s}.dual{background:var(--blue)}.dual i{background:var(--red);margin-left:auto}
+#line{list-style:none;padding:0 0 0 18px;border-left:2px solid var(--blue)}#line li{position:relative;padding:8px 0;cursor:pointer}#line li:before{content:"";position:absolute;left:-25px;top:14px;width:12px;height:12px;border-radius:50%;background:var(--gold)}#line b{color:var(--gold);margin-right:8px}#line span{display:block;max-height:0;overflow:hidden;opacity:0;transition:.3s}#line li:hover span,#line li:focus span{max-height:60px;opacity:1}
+/* Hologramm-Look */
+body:before{content:"";position:fixed;inset:-20%;z-index:-2;pointer-events:none;background:radial-gradient(circle at 20% 25%,#6a2cc455,transparent 34%),radial-gradient(circle at 82% 18%,#0e8fb04d,transparent 30%),radial-gradient(circle at 68% 82%,#c4572c40,transparent 33%),radial-gradient(circle at 12% 85%,#1f5fd044,transparent 30%);animation:nebula 40s ease-in-out infinite alternate}
+@keyframes nebula{to{transform:translate(5%,-4%) rotate(8deg) scale(1.1)}}
+:root[data-theme=light] body:before{opacity:.45}
+.comet{position:fixed;width:130px;height:2px;z-index:-1;pointer-events:none;background:linear-gradient(90deg,transparent,#fff);border-radius:2px;animation:comet 1.3s ease-in forwards}
+@keyframes comet{from{transform:rotate(25deg) translateX(0);opacity:1}to{transform:rotate(25deg) translateX(520px);opacity:0}}
+.spark{position:fixed;width:6px;height:6px;border-radius:50%;z-index:40;pointer-events:none;background:var(--blue);box-shadow:0 0 10px var(--blue);animation:spark .6s forwards}
+@keyframes spark{to{transform:translateY(16px) scale(0);opacity:0}}
+main>section{--acc:var(--blue)}#arena,#dark{--acc:var(--red)}#shop,#ach{--acc:var(--gold)}#quiz{--acc:#3fe0c5}#db,#more{--acc:#b66bff}#hangar{--acc:#ff9a3c}
+main>section:not(#home)>h2{text-align:center;font-size:clamp(1.5rem,5vw,2.4rem);letter-spacing:.12em;text-transform:uppercase;text-shadow:0 0 18px var(--acc);margin-top:14px}
+main>section:not(#home)>h2:after{content:"";display:block;height:3px;width:220px;max-width:70%;margin:10px auto;background:linear-gradient(90deg,transparent,var(--acc),#fff,var(--acc),transparent);background-size:200% 100%;animation:beam 3s linear infinite}
+@keyframes beam{to{background-position:-200% 0}}
+.panel,.card{background-image:linear-gradient(135deg,#36BFFF1f,transparent 40%,transparent 60%,#b66bff1a),repeating-linear-gradient(0deg,transparent 0 3px,#36BFFF0a 3px 4px);backdrop-filter:blur(6px);box-shadow:inset 0 0 22px #36BFFF22}
+#say{backdrop-filter:none}
+.card{position:relative;transform:perspective(600px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .15s,box-shadow .2s}.card:hover{transform:perspective(600px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(-4px);box-shadow:0 8px 26px #36BFFF44,inset 0 0 26px #36BFFF33}
+#tiles .card:after,#planets .card:after{content:"";position:absolute;inset:6px;pointer-events:none;border-radius:12px;background:linear-gradient(var(--gold),var(--gold)) 0 0/14px 2px,linear-gradient(var(--gold),var(--gold)) 0 0/2px 14px,linear-gradient(var(--gold),var(--gold)) 100% 100%/14px 2px,linear-gradient(var(--gold),var(--gold)) 100% 100%/2px 14px;background-repeat:no-repeat}
+.grid>.card{animation:rise .5s ease backwards}.grid>.card:nth-child(2n){animation-delay:.08s}.grid>.card:nth-child(3n){animation-delay:.16s}@keyframes rise{from{opacity:0;translate:0 24px}}
+#planets .globe:hover{filter:brightness(1.25) drop-shadow(0 0 12px #36BFFF)}
+nav{border-bottom:1px solid #36BFFF55;box-shadow:0 6px 24px #36BFFF22}nav button.on{background:linear-gradient(90deg,#1877b8,#7a3fd0);color:#fff;border-color:#fff8}
+.hero h1{letter-spacing:.06em}.orbit{position:relative;height:0}.orbit i{position:absolute;left:50%;top:-91px;width:10px;height:10px;margin:-5px;border-radius:50%;background:var(--gold);box-shadow:0 0 12px var(--gold);animation:orbit 7s linear infinite}
+@keyframes orbit{from{transform:rotate(0) translateX(115px)}to{transform:rotate(360deg) translateX(115px)}}
+.ticker{overflow:hidden;white-space:nowrap;border-block:1px solid #36BFFF55;margin:0 0 26px;color:var(--blue);font:600 .8rem Orbitron,sans-serif;padding:6px 0}.ticker span{display:inline-block;padding-left:100%;animation:tick 30s linear infinite}@keyframes tick{to{transform:translateX(-100%)}}
+.signal{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);width:min(360px,92vw);z-index:55;border-color:var(--gold);background:var(--bg2)}.ticker{white-space:normal;text-align:center}.ticker span{padding:0;animation:none}#forbidden .panel{text-align:center;font-family:Orbitron,sans-serif;border-color:var(--red)}
+#stage,#stage *{touch-action:none;-webkit-touch-callout:none}#stick b{position:absolute;font-size:11px;opacity:.8;pointer-events:none}#stick b:nth-of-type(1){left:42px;top:4px}#stick b:nth-of-type(2){left:42px;bottom:4px}#stick b:nth-of-type(3){left:6px;top:40px}#stick b:nth-of-type(4){right:6px;top:40px}#stick i{pointer-events:none}
+@media(max-width:700px){nav{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;padding:8px}nav button{flex:none;padding:5px 11px}}#stage.full #hud{top:62px}
+#stick{width:124px;height:124px;left:14px;bottom:18px;z-index:3}#stick i{left:43px;top:43px}#stick b:nth-of-type(1),#stick b:nth-of-type(2){left:56px}#stick b:nth-of-type(3),#stick b:nth-of-type(4){top:54px}@media(max-width:520px){#pad{display:grid;grid-template-columns:56px 56px;right:10px;bottom:14px}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<svg id="ship" width="220" height="90" viewBox="0 0 220 90" aria-hidden="true"><defs>
+<linearGradient id="hull" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eef3f8"/><stop offset=".45" stop-color="#9aabbd"/><stop offset=".55" stop-color="#66778a"/><stop offset="1" stop-color="#2b3644"/></linearGradient>
+<linearGradient id="wing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a5868"/><stop offset="1" stop-color="#1d2530"/></linearGradient>
+<linearGradient id="flame" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#fff"/><stop offset=".25" stop-color="#7fe0ff"/><stop offset="1" stop-color="#36BFFF" stop-opacity="0"/></linearGradient>
+<radialGradient id="glass" cx=".35" cy=".3"><stop offset="0" stop-color="#d8f6ff"/><stop offset=".4" stop-color="#2f86b8"/><stop offset="1" stop-color="#071624"/></radialGradient></defs>
+<g class="thrust"><path d="M58 34 0 40 58 46Z" fill="url(#flame)"/><path d="M62 57 20 61 62 66Z" fill="url(#flame)"/></g>
+<path d="M92 40 60 6H82L140 40Z" fill="url(#wing)"/>
+<path d="M56 32H90L120 34Q170 37 214 49Q185 58 140 61L92 64H62L56 52Z" fill="url(#hull)" stroke="#1d2530"/>
+<path d="M104 52 66 86H94L156 54Z" fill="url(#wing)" stroke="#8a9bad" stroke-width=".8"/>
+<path d="M140 39Q165 39 184 46Q165 50 142 48Z" fill="url(#glass)" stroke="#dfe8f0"/>
+<path d="M75 33V63M104 34V62M128 36 122 61M62 47H136M162 52 190 50" stroke="#1d2530" stroke-width=".7" fill="none" opacity=".7"/>
+<path d="M70 53H126" stroke="#c8462f" stroke-width="3"/>
+<g fill="#222b36" stroke="#97a8ba"><rect x="54" y="33" width="14" height="14" rx="3"/><rect x="58" y="55" width="14" height="13" rx="3"/></g>
+<path d="M150 58H188" stroke="#3a4654" stroke-width="3"/>
+<g fill="#ffd23f"><rect x="94" y="42" width="4" height="3"/><rect x="103" y="42" width="4" height="3"/><rect x="112" y="43" width="4" height="3"/></g>
+<circle class="blink" cx="68" cy="8" r="3" fill="#ff3030"/><circle class="blink" cx="72" cy="85" r="3" fill="#4dff6a"/></svg>
+<nav id="nav"></nav>
+<main>
+<section id="home" class="hero"><div class="planet" aria-hidden="true"></div><div class="orbit" aria-hidden="true" style="top:66px"><i></i></div><p class="kicker">BEYOND THE STARS</p><h1>GALAXY ARCHIVE</h1><p>Erkunde die Galaxis. Entdecke ihre Geheimnisse. Schreibe deine eigene Legende.</p>
+<div class="row mid"><button id="enter">GALAXIS BETRETEN</button><button id="quick">⚔️ Sofort duellieren</button></div>
+<div class="stats" id="stats"></div>
+<div class="ticker" aria-hidden="true"><span>+++ HOLONET +++ Neues Tagesangebot im Shop +++ 14 Planeten warten auf der Galaxy Map +++ Fordere Freunde zum Online-Duell heraus +++ Das Holocron öffnet sich ab 60 Punkten +++</span></div><h2>Wohin soll die Reise gehen?</h2><div class="grid tiles" id="tiles"></div>
+<div class="today"><div class="panel"><h3>✨ Fakt des Tages</h3><p id="daily"></p></div><div class="panel"><h3>👤 Charakter des Tages</h3><p id="cotd"></p></div></div></section>
+<section id="map"><h2>Galaxy Map</h2><div class="grid" id="planets"></div><div id="pinfo"></div></section>
+<section id="arena"><h2>Lightsaber Arena</h2>
+<p id="help">Duell: Besiege deinen Gegner. PC: Maus oder W A S D laufen (im Vollbild dreht die Maus die Kamera, W A S D läuft, Strg gibt die Maus frei), Linksklick schlagen, Q blocken, Leertaste springen, E Macht-Stoß. Handy: Joystick unten links ziehen, sonst irgendwo wischen zum Umschauen. Holt der Gegner aus, dann blocke oder spring.</p>
+<div class="row"><select id="foe" aria-label="Gegner"><option value="1">Gegner: Leicht</option><option value="1.35">Gegner: Mittel</option><option value="1.75">Gegner: Schwer</option></select><select id="color" aria-label="Klingenfarbe"></select><select id="hilt" aria-label="Lichtschwert"></select><select id="place" aria-label="Arena"></select><select id="skin" aria-label="Charakter"></select><select id="fx" aria-label="Animation"></select><button id="go">Start gegen Computer</button><button id="online">🌐 Online-Duell</button><button id="fsopen">⛶ Vollbild</button></div>
+<p id="netinfo">Online: Beide öffnen diese Seite, gehen in die Arena und drücken „Online-Duell“.</p>
+<div id="stage"><div id="view"></div><div id="hud"></div><div id="top"><button id="again">▶ Start</button><button id="fs" aria-label="Vollbild umschalten">⛶</button></div><div id="stick"><i></i><b>▲</b><b>▼</b><b>◀</b><b>▶</b></div><div id="pad"><button data-a="j">⚔️<small>Schlag</small></button><button data-a=" ">⤴️<small>Sprung</small></button><button data-a="q">🛡️<small>Block</small></button><button data-a="k">✋<small>Macht</small></button></div></div>
+<p id="xp" aria-live="polite"></p></section>
+<section id="db"><h2>Jedi Database</h2><input id="q" placeholder="🔍 Suche: Vader, Jedi, Imperium …" aria-label="Suche"><div class="row" id="chips"></div><div id="einfo"></div><div class="grid row" id="entries"></div></section>
+<section id="quiz"><h2>Holocron-Quiz</h2><p>10 Fragen, 10 Punkte je Treffer. Ab 60 Punkten öffnet sich das Holocron.</p><div id="holo" aria-label="Holocron"><div class="cube"><i></i><i></i><i></i><i></i><i></i><i></i><b></b></div></div><p id="secret" aria-live="polite"></p><div class="row mid" id="levels"></div><p id="qbest"></p><div id="qbox"></div></section>
+<section id="hangar"><h2>Starship Hangar</h2><div class="row" id="sides"></div><div class="grid" id="ships"></div></section>
+<section id="shop"><h2>Shop</h2><div class="row shophead"><p id="wallet" aria-live="polite"></p><button id="gift"></button></div><h3>Heute neu</h3><div class="grid" id="daydeal"></div><h3>Sortiment und deine Sachen</h3><div class="grid" id="items"></div></section>
+<section id="more"><h2>Entdecken</h2><div class="panel"><h3>⚖️ Auf welcher Seite stehst du?</h3><div id="side"></div></div><div class="panel"><h3>🎛️ Soundboard</h3><div class="row" id="sounds"></div></div><div class="panel"><h3>🕰️ Galaktische Zeitleiste</h3><p>Tippe ein Ereignis an.</p><ol id="line"></ol></div></section>
+<section id="mission"><h2>Missionen</h2><div id="mlist"></div></section>
+<section id="inv"><h2>Inventar</h2><div class="grid" id="ilist"></div></section>
+<section id="profil"><h2>Spielerprofil</h2><div class="panel"><div class="row"><input id="pname" placeholder="Dein Name" maxlength="20" aria-label="Name"><select id="pside" aria-label="Bevorzugte Seite"><option>Helle Seite</option><option>Dunkle Seite</option></select></div><div id="pstats"></div></div><div class="panel"><h3>🔐 Alte Codes</h3><div class="codeform row"><input placeholder="Geheimcode" aria-label="Geheimcode" autocomplete="off"><button>Senden</button><span></span></div></div></section>
+<section id="forbidden"><h2>The Forbidden Archive</h2><div class="panel"><p id="ftext"></p><div id="fform"><div class="codeform row"><input placeholder="Geheimcode" aria-label="Geheimcode" autocomplete="off"><button>Senden</button><span></span></div></div></div></section>
+<section id="ach"><h2>Erfolge</h2><div id="alist"></div></section>
+<section id="dark"><h2 style="color:var(--red)">The Dark Archives</h2><div class="panel">Die Todesstern-Pläne sind der Auslöser der Handlung von „Eine neue Hoffnung“.<br><br>Darth Vaders Atemgeräusch entstand mit einem Tauchregler.<br><br>Yodas Stimme und Puppenführung stammen von Frank Oz.</div></section>
+</main>
+<div id="droid"><div class="panel" id="say"></div><button id="bot" aria-label="Droide"><svg width="52" height="60" viewBox="0 0 52 60"><path d="M26 2v10" stroke="#FFC857" stroke-width="3"/><rect x="6" y="11" width="40" height="26" rx="9" fill="#cbd8e6"/><circle cx="19" cy="24" r="6" fill="#05070D"/><circle cx="19" cy="24" r="2.5" fill="#36BFFF"/><rect x="30" y="21" width="10" height="5" fill="#FFC857"/><path d="M14 39h24l-5 19H19z" fill="#8fa5bb"/></svg></button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=s=>document.querySelector(s),pick=a=>a[Math.random()*a.length|0];
+let S={xp:0,planets:[],best:0,ach:[]};
+try{Object.assign(S,JSON.parse(localStorage.getItem('ga')||'{}'))}catch(e){}
+const SUPABASE_URL = 'https://rswsmysmdavunazwnzvo.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_IUHwFqGTIYKho9gRWPv1EQ_hfA72akJ';
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+console.log('Supabase verbunden:', !!sb);
+S.own=S.own||[];S.off=S.off||[];S.spent=S.spent||0;
+const has=id=>S.own.includes(id)&&!S.off.includes(id);
+const ITEMS=[['pink','Pinke Klinge',100,'Ein Lichtschwert in Neonpink.','#ff4fd8'],['orange','Orange Klinge',100,'Leuchtet wie ein Sonnenuntergang.','#ff9a1f'],['cyan','Türkise Klinge',150,'Kühles Türkis.','#2fffe0'],
+['aura','Macht-Aura',150,'Ein leuchtender Ring begleitet deine Schritte.'],['gcape','Goldenes Cape',200,'Für den großen Auftritt.'],['buddy','Begleitdroide',250,'Ein kleiner Droide schwebt neben dir.'],
+['crown','Krone des Champions',300,'Glänzt auf deinem Kopf.'],['life','Extra-Leben',400,'20 Lebenspunkte mehr im Duell.'],['boost','XP-Booster',500,'Doppelte XP nach jeder Runde.']];
+const save=()=>{try{localStorage.setItem('ga',JSON.stringify(S))}catch(e){}};
+const say=t=>$('#say').textContent=t;
+const award=a=>{if(!S.ach.includes(a)){S.ach.push(a);save();say('BEEP! Erfolg freigeschaltet: '+a);toast(a)}};
+const facts=['R2-D2 ist in allen neun Filmen der Skywalker-Saga dabei.','„Eine neue Hoffnung“ kam 1977 in die Kinos.','Yoda wird rund 900 Jahre alt.','Han Solo prahlt, den Kessel-Flug in unter zwölf Parsec geschafft zu haben.','Mace Windus Lichtschwert leuchtet violett.'];
+const day=Math.floor(Date.now()/864e5);
+$('#daily').textContent=facts[day%facts.length];
+
+const pages=[['home','🏠 Home'],['map','🌌 Map'],['arena','⚔️ Arena'],['db','📚 Database'],['quiz','🧠 Holocron'],['hangar','🚀 Hangar'],['shop','🛒 Shop'],['more','✨ Entdecken'],['ach','🏆 Erfolge'],['mission','🗺️ Missionen'],['inv','🎒 Inventar'],['profil','👤 Profil'],['forbidden','???']];
+pages.forEach(([id,n])=>{const b=document.createElement('button');b.textContent=n;b.dataset.p=id;b.onclick=()=>show(id);$('#nav').append(b)});
+const th=document.createElement('button');th.textContent='☀️/🌙';th.setAttribute('aria-label','Hell oder dunkel');th.onclick=()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme=='light'?'':'light'};$('#nav').append(th);
+function show(id){running=false;if(id!='arena')leaveNet();$('#droid').style.display=id=='arena'?'none':'';document.querySelectorAll('section').forEach(s=>s.classList.toggle('show',s.id==id));document.querySelectorAll('[data-p]').forEach(b=>b.classList.toggle('on',b.dataset.p==id));if(id=='ach')achievements();if(id=='shop')shop();if(id=='map')buildMap();if(window.homeReady)extra(id);if(id=='home'&&window.homeReady)homeStats();if(id=='arena')arena()}
+
+const sky=$('#sky'),c=sky.getContext('2d'),stars=Array.from({length:170},()=>[Math.random(),Math.random(),Math.random()*2+.3]);let warp=0;
+(function draw(){const w=sky.width=innerWidth,h=sky.height=innerHeight;c.fillStyle=document.documentElement.dataset.theme=='light'?'#5b7ca8':'#fff';stars.forEach(s=>{s[1]=(s[1]+s[2]*(warp?.02:.0002))%1;c.fillRect(s[0]*w,s[1]*h,s[2],warp?s[2]*40:s[2])});requestAnimationFrame(draw)})();
+const hyper=(then,ms=1200)=>{warp=1;if(window.homeReady)SFX.hyper();setTimeout(()=>{warp=0;then&&then()},ms)};
+$('#enter').onclick=()=>hyper(()=>show('map'));
+const flyby=()=>{const s=$('#ship');s.classList.remove('fly');void s.getBoundingClientRect();s.classList.add('fly')};
+setInterval(flyby,25000);let idle;const rest=()=>{clearTimeout(idle);idle=setTimeout(flyby,10000)};['pointerdown','keydown','scroll'].forEach(e=>addEventListener(e,rest));rest();
+
+// [Name, Typ, Farben (dunkel → hell), Fakten]
+const P=[['Tatooine','desert',['#8a5a2b','#d39a52','#f0d095'],['Kreist um zwei Sonnen.','Liegt im Outer Rim.','Anakin und Luke Skywalker wuchsen hier auf.','Jabba der Hutte hat hier seinen Palast.','Jawas und Sandleute leben in der Wüste.']],
+['Coruscant','city',['#15171f','#343845','#666b7c'],['Der ganze Planet ist eine Stadt.','Sitz des Galaktischen Senats.','Hier steht der Jedi-Tempel.','Zentrum der Republik und später des Imperiums.','Palpatine regierte hier als Kanzler.']],
+['Hoth','ice',['#8fb4cf','#cfe4f2','#ffffff'],['Eine eisige Welt.','Die Rebellen bauten hier die Echo-Basis.','Tauntauns dienen als Reittiere.','In Eishöhlen lauern Wampas.','Schauplatz einer Schlacht in Episode V.']],
+['Endor','forest',['#163a2a','#2f6b34','#7c9a55'],['Der Waldmond ist die Heimat der Ewoks.','Riesige Bäume bedecken ihn.','Hier stand der Schildgenerator des zweiten Todessterns.','Die Ewoks helfen den Rebellen.','Zu sehen in Episode VI.']],
+['Mustafar','lava',['#120a0a','#3a1c14','#5c2a18'],['Vulkanwelt mit Lavaströmen.','Ort des Duells zwischen Obi-Wan und Anakin.','Anakin wird hier schwer verletzt.','Die Separatistenführer fanden hier ihr Ende.','Vader besitzt hier eine Festung.']],
+['Naboo','earth',['#1d5c8f','#3f8f4a','#b9c98a'],['Heimat von Padmé Amidala.','Gungans leben in Unterwasserstädten.','Die Hauptstadt heißt Theed.','Palpatine stammt von hier.','Invasion der Handelsföderation in Episode I.']],
+['Dagobah','swamp',['#1d2b1c','#3f5230','#70784a'],['Neblige Sumpfwelt.','Yoda lebt hier im Exil.','Luke wird hier ausgebildet.','Eine Höhle ist stark mit der dunklen Seite.','Lukes X-Wing versinkt im Sumpf.']],
+['Kamino','ocean',['#0c2440','#1f4d75','#4f7f9f'],['Ozeanwelt mit ständigem Regen.','Hier entstand die Klonarmee.','Jango Fett war die Vorlage der Klone.','Die Städte stehen auf Stelzen im Meer.','Zu sehen in Episode II.']],
+['Geonosis','desert',['#5c2214','#a8502c','#d68a58'],['Rote Wüstenwelt mit Ringen.','Heimat der insektenartigen Geonosianer.','Bekannt für Droidenfabriken.','Obi-Wan, Anakin und Padmé kämpfen in der Arena.','Hier beginnen die Klonkriege.'],1],
+['Kashyyyk','forest',['#123326','#245c3a','#5f8f4f'],['Heimat der Wookiees.','Chewbacca stammt von hier.','Gewaltige Wälder prägen die Welt.','Schlachtfeld in Episode III.','Yoda ist hier, als Order 66 erfolgt.']],
+['Bespin','gas',['#b5653a','#e8a874','#f7dcc0'],['Ein Gasriese.','Cloud City schwebt in seinen Wolken.','Dort wird Tibanna-Gas gewonnen.','Lando Calrissian verwaltet die Stadt.','Luke erfährt hier, wer sein Vater ist.']],
+['Alderaan','earth',['#245f9e','#5a9457','#d8d8c0'],['Leia wuchs hier auf.','Bail Organa vertrat den Planeten.','Galt als friedliche Welt.','Der erste Todesstern zerstörte ihn.','Zurück blieb ein Trümmerfeld.']],
+['Jakku','desert',['#8a6a45','#c2a374','#e6d3a8'],['Karge Wüstenwelt.','Rey schlug sich hier als Schrottsammlerin durch.','Überall liegen Schiffswracks.','Hier tobte eine Entscheidungsschlacht gegen das Imperium.','Zu sehen in Episode VII.']],
+['Yavin 4','forest',['#1c4030','#3a7040','#90a060'],['Dschungelmond eines Gasriesen.','Hier lag eine Rebellenbasis.','Alte Tempel ragen aus dem Dschungel.','Von hier startet der Angriff auf den ersten Todesstern.','Zu sehen in Episode IV.']]];
+P.push(['Ahch-To','ocean',['#10283c','#2a5570','#6f8f8a'],['Inselwelt voller Ozeane.','Hier stand der erste Jedi-Tempel.','Luke zog sich hierher zurück.','Porgs nisten auf den Klippen.','Rey findet Luke dort.']],
+['Exegol','lava',['#05060a','#141a2c','#27304a'],['Verborgene Welt der Sith.','Ständige Blitze zucken.','Palpatine kehrte hier zurück.','Eine geheime Flotte lag im Boden.','Zu sehen in Episode IX.']]);
+// Bewohner und Geheimnis je Planet
+const MORE={Tatooine:['Jawas, Tusken','Unter dem Sand lauert der Sarlacc.'],Coruscant:['Billionen aus allen Völkern','Unter der Stadt liegen uralte Ebenen.'],Hoth:['Tauntauns, Wampas','Die Echo-Basis liegt tief im Eis.'],Endor:['Ewoks','Ein Bunker versteckt sich im Wald.'],Mustafar:['Mustafarianer','Die Festung steht über einem alten Ort der dunklen Seite.'],Naboo:['Menschen, Gungans','Gänge führen durch den Kern des Planeten.'],Dagobah:['Yoda, Sumpfwesen','Erstes Fragment: NACHT'],Kamino:['Kaminoaner','Der Planet wurde aus dem Jedi-Archiv gelöscht.'],Geonosis:['Geonosianer','Hier lagen frühe Pläne einer Superwaffe.'],Kashyyyk:['Wookiees','Die Bäume sind höher als Türme.'],Bespin:['Ugnaughts, Menschen','Tief unten liegt die Karbonitkammer.'],Alderaan:['Menschen','Leias Adoption blieb lange geheimnisumwoben.'],Jakku:['Schrottsammler','Im Sand liegt ein ganzer Sternzerstörer.'],'Yavin 4':['Rebellen','Die Tempel sind älter als die Rebellion.'],'Ahch-To':['Porgs, Hüterinnen','Die alten Jedi-Schriften lagen in einem Baum.'],Exegol:['Sith-Kultisten','Nur ein Wegfinder führt hierher.']};
+const LOCK={Kamino:2,Mustafar:3,'Ahch-To':4,Exegol:6};
+function noise3(x,y,z){const h=(a,b,c)=>{const s=Math.sin(a*127.1+b*311.7+c*74.7)*43758.5453;return s-Math.floor(s)},i=Math.floor(x),j=Math.floor(y),k=Math.floor(z),f=v=>v*v*(3-2*v),u=f(x-i),v=f(y-j),w=f(z-k),l=(a,b,t)=>a+(b-a)*t;
+return l(l(l(h(i,j,k),h(i+1,j,k),u),l(h(i,j+1,k),h(i+1,j+1,k),u),v),l(l(h(i,j,k+1),h(i+1,j,k+1),u),l(h(i,j+1,k+1),h(i+1,j+1,k+1),u),v),w)}
+const fbm=(x,y,z)=>noise3(x,y,z)*.5+noise3(x*2.1,y*2.1,z*2.1)*.27+noise3(x*4.3,y*4.3,z*4.3)*.15+noise3(x*9,y*9,z*9)*.08;
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*Math.max(0,Math.min(1,t)));
+function globe(p,size){const[name,type,cols,,ring]=p,cv=document.createElement('canvas');cv.width=cv.height=size;cv.className='globe';const g=cv.getContext('2d'),img=g.createImageData(size,size),C=cols.map(rgb),seed=name.length*7.3+name.charCodeAt(0),R=size*(ring?.36:.47),L=[-.55,.5,.67];
+for(let py=0;py<size;py++)for(let px=0;px<size;px++){const x=(px-size/2)/R,y=(size/2-py)/R,d=x*x+y*y,o=(py*size+px)*4;let c=null,a=0;
+if(d<=1){const z=Math.sqrt(1-d),q=type=='gas'?fbm(x*.8+seed,y*7+fbm(x*3,y*3,z*3)*1.6,z*.8):fbm(x*2+seed,y*2,z*2);
+c=q<.5?mix(C[0],C[1],(q-.32)*5.5):mix(C[1],C[2],(q-.5)*4.5);
+if(type=='earth'||type=='ocean'){const land=q-(type=='ocean'?.68:.5);c=land<0?mix(C[0].map(v=>v*.55),C[0],1+land*5):mix(C[1],C[2],land*5)}
+if(type=='lava'){const crack=Math.abs(fbm(x*3.5+seed,y*3.5,z*3.5)-.5);if(crack<.035)c=mix([255,220,90],[210,50,10],crack*30)}
+if((type=='desert'||type=='ice')&&noise3(x*11+seed,y*11,z*11)>.76)c=c.map(v=>v*.82);
+const cloud=['earth','ocean','swamp','forest','ice'].includes(type)?(fbm(x*3+seed*2,y*5,z*3)-(type=='swamp'?.44:.54))*4:0;if(cloud>0)c=mix(c,[240,244,250],cloud*.85);
+const sun=x*L[0]+y*L[1]+z*L[2],light=.07+Math.max(0,sun)*1.08;c=c.map(v=>v*light);
+if(type=='city'&&noise3(x*26,y*26,z*26)>.66&&q>.44)c=mix(c,[255,205,120],sun<.25?.95:.3);
+if(type=='lava'&&Math.abs(fbm(x*3.5+seed,y*3.5,z*3.5)-.5)<.02)c=[255,130,30];
+c=mix(c,type=='lava'?[255,110,60]:[140,190,255],Math.pow(1-z,3)*Math.max(.15,sun+.4));a=Math.min(1,(1-Math.sqrt(d))*R)*255}
+else if(d<1.13){c=type=='lava'?[255,100,50]:[120,180,255];a=Math.pow((1.13-d)/.13,2)*120*Math.max(.2,(x*L[0]+y*L[1])+.5)}
+if(ring){const rr=Math.hypot(x,(y-x*.18)*3.4),front=y-x*.18<0;if(rr>1.3&&rr<1.32+.45&&(d>1||front)){const band=noise3(rr*24,0,0);c=[200+band*40,160+band*40,120+band*30];a=90+band*150}}
+if(c){img.data[o]=c[0];img.data[o+1]=c[1];img.data[o+2]=c[2];img.data[o+3]=a}}
+g.putImageData(img,0,0);return cv}
+let mapDone=false;
+function buildMap(){if(mapDone)return;mapDone=true;P.forEach((p,i)=>{const[name,,,facts]=p,b=document.createElement('button');b.className='card';b.textContent=name;let t;$('#planets').append(b);
+setTimeout(()=>b.prepend(globe(p,120)),i*60);
+b.onpointerdown=()=>t=setTimeout(()=>{say('BEEP! Du hast auf '+name+' meinen versteckten Cousin gefunden! 🤖');award('Versteckter Droide')},10000);
+b.onpointerup=b.onpointerleave=()=>clearTimeout(t);
+b.onclick=()=>{const box=$('#pinfo');if(LOCK[name]&&plvl()<LOCK[name]){box.innerHTML=`<div class="panel">🔒 ${name} ist gesperrt. Erreiche Level ${LOCK[name]} (du bist Level ${plvl()}).</div>`;return}box.innerHTML=`<div class="panel pdetail"><h3>${name}</h3><p><b>Bewohner:</b> ${MORE[name][0]}<br><b>Geheimnis:</b> ${MORE[name][1]}</p><ol>${facts.slice(0,5).map(f=>`<li>${f}</li>`).join('')}</ol></div>`;box.firstChild.prepend(globe(p,256));box.scrollIntoView({block:'nearest',behavior:'smooth'});
+if(!S.planets.includes(name)){S.planets.push(name);S.xp+=10;if(Math.random()<.4)loot(1);save()}if(S.planets.length>=5){award('Geheime Planetenkarte');box.insertAdjacentHTML('beforeend','<div class="panel">🗺️ Geheimkarte: Ahch-To, die Insel des ersten Jedi-Tempels. Hinweis: Die dunkle Seite öffnet sich, wenn du „sith“ tippst.</div>')}}})}
+// [Name, Kategorie, Beschreibung, Klingenfarbe, Zugehörigkeit, Fähigkeiten]
+const D=[['Darth Vader','Sith','Einst Anakin Skywalker, fiel zur dunklen Seite und rettet am Ende seinen Sohn.','r','Imperium','Macht, Meisterpilot'],
+['Luke Skywalker','Jedi','Farmjunge von Tatooine, der den ersten Todesstern zerstört.','g','Rebellenallianz','Macht, Pilot'],
+['Yoda','Jedi','Großmeister des Jedi-Ordens, lebt später im Exil auf Dagobah.','g','Jedi-Orden','Weisheit, Macht'],
+['Obi-Wan Kenobi','Jedi','Lehrer von Anakin und später Lukes erster Mentor.','b','Jedi-Orden','Verteidigung, Gedankentrick'],
+['Anakin Skywalker','Jedi','Der Auserwählte, ein Held der Klonkriege, bevor er zu Vader wird.','b','Jedi-Orden','Pilot, Technik'],
+['Mace Windu','Jedi','Ernster Meister im Jedi-Rat.','v','Jedi-Orden','Schwertkampf'],
+['Qui-Gon Jinn','Jedi','Entdeckt den jungen Anakin auf Tatooine.','g','Jedi-Orden','Lebendige Macht'],
+['Ahsoka Tano','Charaktere','Anakins Padawan, die den Orden verlässt.','w','Rebellen','Zwei Klingen'],
+['Rey','Jedi','Schrottsammlerin von Jakku, die zur Jedi wird.','y','Widerstand','Macht, Technik'],
+['Palpatine','Sith','Senator, Kanzler und schließlich Imperator.','r','Imperium','Machtblitze, Intrigen'],
+['Darth Maul','Sith','Sith-Schüler mit Doppelklinge.','r','Sith','Akrobatik'],
+['Count Dooku','Sith','Ehemaliger Jedi, Anführer der Separatisten.','r','Separatisten','Fechtkunst'],
+['Kylo Ren','Charaktere','Ben Solo, Sohn von Leia und Han.','r','Erste Ordnung','Macht, Pilot'],
+['Leia Organa','Charaktere','Prinzessin, Senatorin und Generalin.','','Rebellenallianz','Führung, Diplomatie'],
+['Han Solo','Charaktere','Schmuggler, der zum Helden der Rebellion wird.','','Rebellenallianz','Pilot, Schütze'],
+['Chewbacca','Charaktere','Wookiee und Hans treuer Co-Pilot.','','Rebellenallianz','Kraft, Reparaturen'],
+['Padmé Amidala','Charaktere','Königin und später Senatorin von Naboo.','','Republik','Diplomatie'],
+['Lando Calrissian','Charaktere','Spieler, Verwalter von Cloud City und General.','','Rebellenallianz','Verhandeln, Fliegen'],
+['Boba Fett','Charaktere','Berüchtigter Kopfgeldjäger.','','Kopfgeldjäger','Jetpack, Spürsinn'],
+['Din Djarin','Charaktere','Der Mandalorianer, Beschützer von Grogu.','','Mandalorianer','Kampf, Rüstung'],
+['Grogu','Charaktere','Machtbegabtes Kind von Yodas Spezies.','','Mandalorianer','Macht'],
+['Jabba','Charaktere','Verbrecherfürst auf Tatooine.','','Hutten','Einfluss'],
+['R2-D2','Droiden','Astromech-Droide, der die Todesstern-Pläne trug.','','Rebellenallianz','Reparieren, Hacken'],
+['C-3PO','Droiden','Protokolldroide, von Anakin gebaut.','','Rebellenallianz','Millionen Kommunikationsformen'],
+['BB-8','Droiden','Rollender Astromech von Poe Dameron.','','Widerstand','Navigation'],
+['K-2SO','Droiden','Umprogrammierter imperialer Droide.','','Rebellenallianz','Taktik, Ehrlichkeit'],
+['Wookiees','Spezies','Große, behaarte Bewohner von Kashyyyk.','','Kashyyyk','Stärke'],
+['Rebellenallianz','Organisationen','Widerstand gegen das Galaktische Imperium.','','Galaxis','Guerillakampf'],
+['Kyberkristall','Lichtschwerter','Das Herz eines Lichtschwerts; er prägt die Klingenfarbe.','b','Jedi und Sith','Bündelt Energie'],
+['Order 66','Ereignisse','Befehl zur Vernichtung der Jedi am Ende der Klonkriege.','','Imperium','–']];
+const BL={r:['#ff3030','Rot'],g:['#4dff6a','Grün'],b:['#36BFFF','Blau'],v:['#b66bff','Violett'],w:['#ffffff','Weiß'],y:['#ffd23f','Gelb']};
+const HUE={Jedi:205,Sith:0,Charaktere:35,Droiden:175,Spezies:100,Organisationen:265,Lichtschwerter:220,Ereignisse:320};
+function emblem(d){const h=HUE[d[1]],c=BL[d[3]],ini=d[0].split(/[ -]/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
+return `<svg class="ava" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="hsl(${h},45%,18%)" stroke="hsl(${h},80%,62%)" stroke-width="2"/><circle cx="32" cy="32" r="24" fill="none" stroke="hsl(${h},80%,62%)" stroke-dasharray="3 6" opacity=".6"/>${c?`<path d="M14 52 52 12" stroke="${c[0]}" stroke-width="7" opacity=".35"/><path d="M14 52 52 12" stroke="${c[0]}" stroke-width="3"/><path d="M11 55 20 46" stroke="#9aa7b5" stroke-width="6"/>`:''}<text x="32" y="40" text-anchor="middle" font-family="Orbitron,sans-serif" font-size="20" font-weight="900" fill="#fff" stroke="#05070D" stroke-width="3" paint-order="stroke">${ini}</text></svg>`}
+let cat='Alle';
+['Alle',...Object.keys(HUE)].forEach(k=>{const b=document.createElement('button');b.textContent=k;b.className=k=='Alle'?'on':'';b.onclick=()=>{cat=k;[...$('#chips').children].forEach(o=>o.classList.toggle('on',o==b));list()};$('#chips').append(b)});
+function list(){const q=$('#q').value.toLowerCase();$('#entries').innerHTML='';const hit=D.filter(d=>(cat=='Alle'||d[1]==cat)&&(d[0]+d[1]+d[2]+d[4]).toLowerCase().includes(q));
+hit.forEach(d=>{const b=document.createElement('button');b.className='card person';b.innerHTML=`${emblem(d)}<span><b>${d[0]}</b><small>${d[1]}</small></span>`;
+b.onclick=()=>{const c=BL[d[3]];$('#einfo').innerHTML=`<div class="panel profile">${emblem(d)}<div><h3>${d[0]}</h3><p>${d[2]}</p><dl><dt>Zugehörigkeit</dt><dd>${d[4]}</dd><dt>Fähigkeiten</dt><dd>${d[5]}</dd>${c?`<dt>Klinge</dt><dd><i style="background:${c[0]}"></i>${c[1]}</dd>`:''}</dl></div></div>`;$('#einfo').scrollIntoView({block:'nearest',behavior:'smooth'});
+if(d[0]=='Darth Vader'){document.body.classList.add('vader');say('*schweres Atmen* … Ich habe nichts gesagt. BEEP.');setTimeout(()=>document.body.classList.remove('vader'),2500)}if(d[0]=='R2-D2')say('Geheime Botschaft: Tippe „sith“, aber sag es niemandem.')};$('#entries').append(b)});
+if(!hit.length)$('#entries').textContent='Kein Eintrag. Versuche einen anderen Namen.'}
+$('#q').oninput=list;list();
+// [Name, Klasse, Seite, Pilot/Besitzer, erster Auftritt, Info]
+const SH=[['Millennium Falcon','Frachter','Rebellen','Han Solo','Episode IV','Berühmt für Tempo und Umbauten.'],['X-Wing','Jäger','Rebellen','Luke Skywalker','Episode IV','Vier Flügel in X-Stellung.'],['Y-Wing','Bomber','Rebellen','Gold-Staffel','Episode IV','Robuster Bomber.'],['A-Wing','Jäger','Rebellen','Rebellenpiloten','Episode VI','Sehr schneller Abfangjäger.'],['B-Wing','Bomber','Rebellen','Rebellenpiloten','Episode VI','Schwer bewaffnet.'],['TIE Fighter','Jäger','Imperium','Imperiale Piloten','Episode IV','Wendiger Standardjäger.'],['TIE Advanced','Jäger','Imperium','Darth Vader','Episode IV','Vaders persönlicher Jäger.'],['TIE Interceptor','Jäger','Imperium','Elitepiloten','Episode VI','Spitze Flügel, sehr schnell.'],['Sternzerstörer','Großschiff','Imperium','Imperiale Flotte','Episode IV','Riesiges keilförmiges Schlachtschiff.'],['Executor','Großschiff','Imperium','Darth Vader','Episode V','Vaders Flaggschiff.'],['Todesstern','Station','Imperium','Großmoff Tarkin','Episode IV','Kampfstation, die Planeten zerstört.'],['Lambda-Shuttle','Transporter','Imperium','Offiziere','Episode VI','Shuttle mit klappbaren Flügeln.'],['Slave I','Jäger','Andere','Boba Fett','Episode II','Schiff der Kopfgeldjäger Fett.'],['Tantive IV','Transporter','Rebellen','Leia Organa','Episode IV','Wird zu Beginn geentert.'],['Home One','Großschiff','Rebellen','Admiral Ackbar','Episode VI','Kommandoschiff der Rebellenflotte.'],['Jedi-Sternjäger','Jäger','Republik','Obi-Wan Kenobi','Episode II','Kleiner, flinker Jäger.'],['Naboo N-1','Jäger','Republik','Naboo-Piloten','Episode I','Elegant, gelb und silbern.'],['Razor Crest','Transporter','Andere','Din Djarin','The Mandalorian','Altes Kanonenboot.'],['Ghost','Frachter','Rebellen','Hera Syndulla','Rebels','Heimat einer Rebellencrew.']];
+const ICON={Jäger:'M4 30 30 26 56 10 48 28 92 32 48 36 56 54 30 38Z',Bomber:'M8 22H40L86 30V36L40 44H8L18 33Z',Frachter:'M10 20H62L90 27V39L62 46H10Z',Transporter:'M6 26 24 18H70Q92 32 70 46H24L6 38Z',Großschiff:'M4 38 96 32 4 20 14 30Z M20 44H60L50 36Z',Station:'M50 8a24 24 0 1 0 .1 0ZM50 16a7 7 0 1 1-.1 0Z'};
+let side='Alle';
+['Alle','Rebellen','Imperium','Republik','Andere'].forEach(k=>{const b=document.createElement('button');b.textContent=k;b.className=k=='Alle'?'on':'';b.onclick=()=>{side=k;[...$('#sides').children].forEach(o=>o.classList.toggle('on',o==b));fleet()};$('#sides').append(b)});
+function fleet(){const col={Rebellen:'#ff9a3c',Imperium:'#ff4a4a',Republik:'#36BFFF',Andere:'#b66bff'};$('#ships').innerHTML=SH.filter(s=>side=='Alle'||s[2]==side).map(([n,k,f,p,e,t])=>`<article class="card ship" style="--c:${col[f]}"><div class="bay"><svg viewBox="0 0 100 64" aria-hidden="true"><path d="${ICON[k]}" fill="var(--c)" fill-opacity=".25" stroke="var(--c)" stroke-width="1.5" fill-rule="evenodd"/></svg></div><h3>${n}</h3><span class="tag">${k} · ${f}</span><p>${t}</p><small>👤 ${p}<br>🎬 ${e}</small></article>`).join('')}
+fleet();
+
+let running=false,pts=0,lives=3;
+const U={color:[['Blau',0,'#36BFFF'],['Grün',50,'#4dff6a'],['Violett',150,'#b66bff'],['Gold',300,'#FFC857'],['Weiß',500,'#ffffff']],
+hilt:[['Einzelklinge',0,'1'],['Doppelklinge',100,'2'],['Langklinge',250,'L']],
+place:[['Trainingsdeck',0,'#101827'],['Lavahalle',200,'#2a0d0a'],['Eisgrotte',400,'#12303f'],['Waldlichtung',700,'#10240f']],
+skin:[['Gepanzerter Jedi',0,'#3b2f20'],['Padawan',0,'#a98b6b'],['Sith',0,'#2a2228'],['Ritter',150,'#6b4a35'],['Meister',600,'#d8d2c4']],
+fx:[['Funken',0,'s'],['Machtwelle',350,'w'],['Sternenregen',800,'r']]};
+let DU,mode='d',run=0,R,J,blade,blade2,floor,shots=[],foes=[],bits=[],things=[],next,last,swing=0,cool=0,air=0,ref;
+const SITH={'8a7358':'#2e2a33','e6dcc8':'#a51f1f','eadfca':'#a51f1f','3b3228':'#27242c','2a221a':'#201d25','d9ab85':'#d8c4bc','3b6ea8':'#ffb000','3d2616':'#17131a','543620':'#221c26','6b4628':'#2d2632','6b4a35':'#4a1c22','d8b25a':'#b0b6bd'},isSith=()=>val('skin')=='#2a2228',blcol=()=>isSith()?'#ff2020':val('color'),val=k=>$('#'+k).value||U[k][0][2],held=new Set(),joy={x:0,y:0},hud=t=>$('#hud').textContent=t;
+function arena(){for(const k in U){const e=$('#'+k),v=e.value;e.innerHTML=U[k].map(a=>`<option value="${a[2]}" ${S.xp<a[1]?'disabled':''}>${a[0]}${S.xp<a[1]?' (ab '+a[1]+' XP)':''}</option>`).join('')+(k=='color'?ITEMS.filter(i=>i[4]&&has(i[0])).map(i=>`<option value="${i[4]}">${i[1]}</option>`).join(''):'');if(v)e.value=v;if(!e.value)e.selectedIndex=0}
+const n=Object.values(U).flat().map(a=>a[1]).filter(v=>v>S.xp).sort((a,b)=>a-b)[0];
+$('#xp').textContent=`XP: ${S.xp} | Rekord: ${S.best} | ${n?'Nächste Freischaltung bei '+n+' XP':'Alles freigeschaltet'}`;
+if(init()){look();R.render(J.scene,J.cam);hud('Wähle einen Modus und drücke Start')}}
+function mesh(geo,col,parent,x=0,y=0,z=0,glow){const m=new THREE.Mesh(geo,glow?new THREE.MeshBasicMaterial({color:col}):new THREE.MeshLambertMaterial({color:col}));m.position.set(x,y,z);if(!glow)m.castShadow=m.receiveShadow=true;parent.add(m);return m}
+function halo(m,geo,col){const h=mesh(geo,col,m,0,0,0,1);Object.assign(h.material,{transparent:true,opacity:.4,blending:THREE.AdditiveBlending,depthWrite:false});return h}
+function panels(){const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle='#bbb';g.fillRect(0,0,128,128);for(let i=0;i<900;i++){g.fillStyle=Math.random()<.5?'#0001':'#fff2';g.fillRect(Math.random()*128,Math.random()*128,2,2)}g.strokeStyle='#555';g.lineWidth=4;g.strokeRect(0,0,128,128);g.strokeStyle='#eee';g.lineWidth=1;g.strokeRect(5,5,118,118);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(7,9);return t}
+const box=(a,b,c)=>new THREE.BoxGeometry(a,b,c),ball=r=>new THREE.SphereGeometry(r,28,20),cyl=(a,b,h)=>new THREE.CylinderGeometry(a,b,h,24);
+function scenery(scene,floor){
+const PAL={'#101827':['#1e5fc4','#ffc98a','#4e8f3a','#8d9bb0','#2f7d32','#6d6a85'],'#2a0d0a':['#3a1248','#ff7a30','#4a2620','#7a5a55','#d9531e','#5a2a2a'],
+'#12303f':['#14357a','#9fe8e0','#a9d4ea','#6f9fc0','#3fb6b0','#5b7fb5'],'#10240f':['#2a7ab0','#e8f0a0','#2f6b25','#8a7a55','#58a82e','#3f6a55']};
+const rnd=(a,b)=>a+Math.random()*(b-a),old=scene.children.filter(m=>m.isMesh),by=t=>old.filter(m=>m.geometry.type==t);
+const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#d8d8d8';g.fillRect(0,0,256,256);for(let i=0;i<5000;i++){g.fillStyle=['#0002','#fff3','#0001'][i%3];g.fillRect(rnd(0,256),rnd(0,256),rnd(1,4),rnd(1,6))}
+const tx=new THREE.CanvasTexture(c);tx.wrapS=tx.wrapT=THREE.RepeatWrapping;tx.repeat.set(30,30);
+const ground=mesh(new THREE.PlaneGeometry(200,200),'#4e8f3a',scene,0,-.12,0);ground.rotation.x=-Math.PI/2;ground.material.map=tx;ground.castShadow=false;
+const leaf=[],trunk=cyl(.14,.24,1.4),crown=new THREE.IcosahedronGeometry(1,1),tuft=new THREE.ConeGeometry(.12,.35,5),dot=new THREE.IcosahedronGeometry(.07,0);
+for(let i=0;i<34;i++){const x=(i%2?1:-1)*rnd(8.5,19),z=rnd(-20,8),k=rnd(.7,1.3);mesh(trunk,'#6b4423',scene,x,.7*k,z).scale.setScalar(k);[[0,1.9,0,1],[.5,1.6,.2,.65],[-.45,1.7,-.1,.7],[0,2.6,0,.6]].forEach(([a,b,d,r])=>{const m=mesh(crown,'#2f7d32',scene,x+a*k,b*k,z+d*k);m.scale.setScalar(r*k);m.userData.s=rnd(-.06,.08);leaf.push(m)})}
+for(let i=0;i<260;i++){const x=(i%2?1:-1)*rnd(7.4,14),z=rnd(-14,9);if(i%3){const m=mesh(tuft,'#2f7d32',scene,x,0,z);m.userData.s=rnd(-.1,.15);m.castShadow=false;leaf.push(m)}else mesh(dot,['#ff4f7b','#ffd23f','#b66bff','#ffffff'][i%4],scene,x,.18,z,1)}
+const clouds=[];for(let i=0;i<30;i++){const m=mesh(ball(1),'#ffffff',scene,-45+(i/3|0)*10+(i%3)*2,rnd(9,11)+(i/3|0)%3*2,-42,1);m.scale.set(rnd(2,3),rnd(.6,1),1);m.material.fog=false;m.material.transparent=true;m.material.opacity=.75;clouds.push(m)}
+const noise=(x,y,z)=>Math.sin(x*1.9+z*1.3)*.5+Math.sin(y*2.7+x*.7)*.3+Math.sin(z*4.1-y*1.7+x*3.3)*.2;
+by('ConeGeometry').forEach((m,k)=>{const{radius:r,height:h}=m.geometry.parameters,geo=new THREE.ConeGeometry(r*1.25,h*1.15,56,22),P=geo.attributes.position,col=[];
+for(let i=0;i<P.count;i++){const x=P.getX(i),y=P.getY(i),z=P.getZ(i),up=y/(h*1.15)+.5,n=noise(x+k,y,z),f=1+n*.34*(1-up*.7);P.setXYZ(i,x*f,y+noise(z,x+k,y)*.55*(1-up),z*f);
+const snow=up+noise(x*2,y*2,z*2)*.09>.68,c=snow?2.4:.72+up*.4+n*.16;col.push(c,c,snow?c*1.08:c)}
+geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.computeVertexNormals();m.geometry=geo;m.material=new THREE.MeshPhongMaterial({vertexColors:true,flatShading:true,shininess:0})});
+const trees=old.length?scene.children.filter(m=>m.geometry===trunk):[];
+const stones=by('DodecahedronGeometry').map(m=>{const r=m.geometry.parameters.radius;return{m,r,v:new THREE.Vector3()}});
+for(let i=0;i<22;i++){const r=.15+Math.random()*.3,a=i*2.4,d=5+Math.random()*9,m=mesh(new THREE.DodecahedronGeometry(r),'#6b6f78',scene,Math.sin(a)*d,r*.8,Math.cos(a)*d-1);old.push(m);stones.push({m,r,v:new THREE.Vector3()})}
+const sway=leaf.map(m=>({m,x:m.position.x,tuft:m.geometry===tuft}));
+const fall=[],flake=new THREE.PlaneGeometry(.12,.08);for(let i=0;i<90;i++){const m=mesh(flake,'#58a82e',scene,rnd(-14,14),rnd(0,8),rnd(-14,14),1);m.material.side=THREE.DoubleSide;fall.push(m)}
+function tick(dt,t,h,f){const s=t/1000,gust=.6+Math.sin(s*.7)*.4;
+for(const o of sway){const p=o.m.position;if(o.tuft){const d=Math.hypot(p.x-h.x,p.z-h.z);o.m.rotation.z=Math.sin(s*3+p.x+p.z)*.22*gust+(d<1?(p.x>h.x?-1:1)*(1-d)*1.3:0)}else p.x=o.x+Math.sin(s*1.6+p.z)*.035*p.y*gust}
+for(const m of fall){const p=m.position;p.y-=(.5+(m.id%5)*.12)*dt;p.x+=(gust+Math.sin(s*2+m.id))*.6*dt;m.rotation.x+=2*dt;m.rotation.y+=3*dt;if(p.y<.02||Math.abs(p.x-h.x)>16||Math.abs(p.z-h.z)>16)p.set(h.x+rnd(-14,14),rnd(4,8),h.z+rnd(-14,14))}
+for(const who of[h,f]){for(const tr of trees){const dx=who.x-tr.position.x,dz=who.z-tr.position.z,d=Math.hypot(dx,dz)||1;if(d<.6){who.x=tr.position.x+dx/d*.6;who.z=tr.position.z+dz/d*.6}}
+for(const o of stones){const p=o.m.position,dx=p.x-who.x,dz=p.z-who.z,d=Math.hypot(dx,dz)||1,min=o.r+.4;if(d<min&&who.y<o.r*2){const push=(min-d)/(1+o.r*2);o.v.x+=dx/d*push*14;o.v.z+=dz/d*push*14;if(o.r<.45&&o.v.y<=0&&p.y<=o.r*.81)o.v.y=1.6;who.x-=dx/d*(min-d)*Math.min(.8,o.r);who.z-=dz/d*(min-d)*Math.min(.8,o.r)}}}
+for(const o of stones){const p=o.m.position;o.v.y-=9.8*dt;p.addScaledVector(o.v,dt);const floorY=o.r*.8;if(p.y<floorY){p.y=floorY;o.v.y=o.v.y<-1?-o.v.y*.35:0;const k=Math.pow(.08,dt);o.v.x*=k;o.v.z*=k}
+if(Math.abs(p.x)>21){p.x=Math.sign(p.x)*21;o.v.x*=-.5}if(Math.abs(p.z)>21){p.z=Math.sign(p.z)*21;o.v.z*=-.5}o.m.rotation.z-=o.v.x*dt/o.r;o.m.rotation.x+=o.v.z*dt/o.r}}
+const color=place=>{fall.forEach((m,i)=>m.material.color.set(place=='#2a0d0a'?(i%2?'#ff7a20':'#ffd23f'):place=='#12303f'?'#ffffff':(i%3?'#58a82e':'#d9a520')))};
+by('ConeGeometry').forEach(m=>[-1,1].forEach(d=>{const n=m.clone();n.position.set(-d*m.position.z,m.position.y,d*m.position.x);scene.add(n)}));
+by('ConeGeometry').concat(clouds).forEach(m=>{const n=m.clone();n.position.set(-m.position.x,m.position.y,-m.position.z);scene.add(n)});
+const paint=place=>{color(place);const[top,hor,soil,deck,green,rock]=PAL[place]||PAL['#101827'];
+const k=document.createElement('canvas');k.width=4;k.height=256;const q=k.getContext('2d'),gr=q.createLinearGradient(0,0,0,256);gr.addColorStop(0,top);gr.addColorStop(.28,hor);gr.addColorStop(1,hor);q.fillStyle=gr;q.fillRect(0,0,4,256);
+if(scene.background&&scene.background.dispose)scene.background.dispose();scene.background=new THREE.CanvasTexture(k);scene.fog=new THREE.Fog(hor,28,75);
+ground.material.color.set(soil);floor.material.color.set(deck);
+leaf.forEach(m=>m.material.color.set(green).offsetHSL(0,0,m.userData.s));by('ConeGeometry').forEach((m,i)=>m.material.color.set(rock).offsetHSL(0,0,i%3*.06));by('DodecahedronGeometry').forEach(m=>m.material.color.set(rock));
+clouds.forEach(m=>m.material.color.set(hor).lerp(new THREE.Color('#ffffff'),.6));stones.forEach(o=>o.m.material.color.set(rock))};paint.tick=tick;return paint}
+function dress(hero,scene,legs){
+const skin='#d9ab85',at=(g,c,x,y,z,sx=1,sy=1,sz=1,par=hero)=>{const m=mesh(g,c,par,x,y,z);m.scale.set(sx,sy,sz);return m};
+const hg=ball(.23),hp=hg.attributes.position;for(let i=0;i<hp.count;i++){const y=hp.getY(i);if(y<0){hp.setX(i,hp.getX(i)*(1+y*1.3));hp.setZ(i,hp.getZ(i)*(1+y*.5))}}hg.computeVertexNormals();at(hg,skin,0,1.78,0,.94,1.1,.96);limb([0,1.52,0],[0,1.66,0],[.11,.085,.09],skin,hero);
+for(const d of[-1,1]){at(ball(.042),'#ffffff',d*.08,1.81,-.2,1.15,.75,.6);at(ball(.021),'#3b6ea8',d*.08,1.81,-.226);at(ball(.01),'#050505',d*.08,1.81,-.245);
+at(box(.09,.018,.025),'#3a2416',d*.082,1.862,-.215).rotation.z=-d*.1;at(ball(.055),skin,d*.217,1.78,0,.45,1,.75);at(ball(.028),'#b98265',d*.236,1.78,-.005,.35,1,.7)}
+at(ball(.035),'#cf9d77',0,1.755,-.222,.75,1.2,1);at(ball(.05),'#9c4a45',0,1.685,-.205,1.2,.22,.45);at(ball(.045),'#c07a6c',0,1.668,-.202,1.1,.25,.45);
+const cap=at(new THREE.SphereGeometry(.236,28,14,0,Math.PI*2,0,Math.PI*.42),'#3d2616',0,1.8,.012);cap.rotation.x=.42;
+const tg=new THREE.ConeGeometry(.02,.14,5),up=new THREE.Vector3(0,1,0);
+for(let i=0;i<420;i++){const n=new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5).normalize();if(n.y<-.35||(n.z<-.3&&n.y<.7))continue;const m=at(tg,['#3d2616','#543620','#6b4628'][i%3],n.x*.232,1.8+n.y*.248,n.z*.232);const f=new THREE.Vector3(n.x*.3,-1,.5).projectOnPlane(n).normalize();m.quaternion.setFromUnitVectors(up,f)}
+for(const d of[-1,1]){const c=at(box(.09,.55,.04),'#eadfca',d*.085,1.3,-.245);c.rotation.z=-d*.4;c.rotation.x=-.06;at(ball(.08),'#4a2f1c',d*.19,.91,-.21,.85,1,.6)}
+at(ball(.06),'#d8b25a',0,.96,-.2,1.1,.7,.35);
+const L=(A,B,r,c,par=hero)=>limb(A,B,r,c,par),ring=(r,w,c,x,y,z,par=hero,sz=1)=>{const m=at(new THREE.TorusGeometry(r,w,8,28),c,x,y,z,1,sz,1,par);m.rotation.x=Math.PI/2;return m},lea='#6b4a35',drk='#2a221a',met='#d8b25a';
+for(const d of[-1,1]){
+at(ball(.055),skin,d*.095,1.742,-.166,1.1,.7,.7);L([d*.19,1.74,-.04],[d*.035,1.62,-.165],[.028,.036,.03],skin);
+L([d*.042,1.832,-.222],[d*.08,1.846,-.232],[.008,.01],'#c4956f');L([d*.08,1.846,-.232],[d*.122,1.828,-.212],[.01,.007],'#c4956f');at(ball(.016),'#b98265',d*.027,1.744,-.232);
+at(ball(.13),lea,d*.305,1.46,0,1,.62,1.05).rotation.z=-d*.45;at(ball(.115),drk,d*.345,1.41,0,.95,.55,1).rotation.z=-d*.65;at(ball(.024),met,d*.31,1.47,-.135);
+L([d*.1,1.57,-.02],[d*.27,1.49,0],[.06,.075,.05],'#8a7358');at(ball(.11),'#a98b6b',d*.115,1.34,-.135,1.15,.8,.55)}
+const bracer=(E,H)=>{const P=k=>E.map((v,i)=>v+(H[i]-v)*k);L(P(.28),P(.86),[.082,.088,.074,.078,.058],lea);L(P(.45),P(.5),[.094,.094],drk);L(P(.68),P(.73),[.084,.084],drk)};
+bracer([-.41,1.15,.02],[-.45,.86,-.04]);bracer([.45,1.17,.04],[.6,1.07,-.08]);
+at(ball(.075),drk,-.415,1.15,.025);at(ball(.075),drk,.455,1.17,.045);
+L([-.24,1.46,-.17],[0,1.24,-.27],[.028,.032,.032],drk);L([0,1.24,-.27],[.21,1.02,-.19],[.032,.032,.028],drk);at(ball(.045),met,0,1.24,-.29,1,1,.45);
+L([0,1.45,.2],[0,1,.19],[.02,.024,.02],drk);
+ring(.115,.042,'#8a7358',0,1.565,0,hero,.9);at(ball(.15),'#6b4a35',0,1.47,.17,1.2,.75,.55);
+for(let i=0;i<14;i++){const q=i/14*Math.PI*2;at(ball(.03),i%3?drk:met,Math.sin(q)*.272,.96,Math.cos(q)*.204,1,1.25,.7).rotation.y=q}
+for(const l of legs){at(ball(.085),lea,0,-.01,-.075,1,1.25,.6,l.knee);ring(.092,.012,drk,0,-.085,0,l.knee);ring(.13,.018,drk,0,-.16,0,l);at(ball(.055),lea,0,-.16,-.135,1,1.3,.6,l);at(ball(.022),met,0,-.23,-.11,1,1,.6,l.knee);ring(.096,.014,lea,0,-.13,0,l.knee)}
+{const pl=(g,c,x,y,z,sx=1,sy=1,sz=1,par=hero)=>{const m=at(g,c,x,y,z,sx,sy,sz,par);m.userData.plate=1;return m},st='#2b2d33',ed='#8a8f98';
+const rim=(r,x,y,z,sy,par=hero)=>{const m=pl(new THREE.TorusGeometry(r,.008,6,28),ed,x,y,z,1,sy,1,par);return m};
+for(const d of[-1,1]){pl(ball(.13),st,d*.11,1.36,-.175,1.05,.8,.55);rim(.12,d*.11,1.36,-.215,.75);
+for(let i=0;i<3;i++){pl(ball(.14-i*.012),st,d*(.31+i*.035),1.49-i*.065,0,1.05,.42,1.15).rotation.z=-d*(.4+i*.12);pl(ball(.02),ed,d*(.31+i*.045),1.49-i*.065,-.15+i*.015)}
+pl(ball(.09),st,d*.21,1.36,.17,1,1.3,.45)}
+for(let i=0;i<3;i++){pl(ball(.1),st,0,1.23-i*.075,-.16,1.7-i*.12,.38,.55);rim(.09,0,1.205-i*.075,-.2,.12)}
+for(const[E,H]of[[[-.41,1.15,.02],[-.45,.86,-.04]],[[.45,1.17,.04],[.6,1.07,-.08]]]){const P=k=>E.map((v,i)=>v+(H[i]-v)*k);const m=limb(P(.2),P(.9),[.09,.098,.086,.074],st,hero);m.userData.plate=1}
+for(const l of legs){pl(ball(.12),st,0,-.19,-.085,.95,1.35,.45,l);rim(.11,0,-.19,-.125,1.35,l);const k=l.knee;pl(ball(.1),st,0,0,-.075,1,1,.65,k);const m=limb([0,-.06,-.02],[0,-.29,-.02],[.1,.115,.095,.085],st,k);m.userData.plate=1;rim(.085,0,-.12,-.13,1.3,k)}
+const hood=pl(new THREE.TorusGeometry(.17,.085,10,28),'#24221c',0,1.55,.03,1,1,.85);hood.rotation.x=1.82;pl(ball(.18),'#24221c',0,1.48,.18,1.35,.85,.6);
+const tuft=new THREE.ConeGeometry(.018,.085,5),dn=new THREE.Vector3(0,1,0),put=(x,y,z,dx,dy,dz,c)=>{pl(tuft,c,x,y,z).quaternion.setFromUnitVectors(dn,new THREE.Vector3(dx,dy,dz).normalize())};
+for(let i=0;i<26;i++){const x=-.15+i*.012;put(x,1.965-Math.abs(x)*.15,-.19+x*x*1.8,.4,-1,-.2,i%2?'#5a3d22':'#6a4a2a')}
+for(let i=0;i<170;i++){const x=Math.random()*.3-.15,y=1.615+Math.random()*.085+x*x*3.2,z=-.19+x*x*4;if(y>1.66&&Math.abs(x)<.055)continue;const m=pl(tuft,i%3?'#3d2616':'#543620',x,y,z,.5,.32,.5);m.rotation.x=Math.PI}}
+const tc=document.createElement('canvas');tc.width=tc.height=128;const g=tc.getContext('2d');g.fillStyle='#e4e4e4';g.fillRect(0,0,128,128);
+for(let i=0;i<128;i+=3){g.fillStyle='#0000001c';g.fillRect(i,0,1,128);g.fillRect(0,i,128,1)}for(let i=0;i<14;i++){g.fillStyle=i%2?'#00000018':'#ffffff30';g.fillRect(Math.random()*128,0,3+Math.random()*5,128)}
+const weave=new THREE.CanvasTexture(tc),fab=m=>{m.material.map=weave;m.material.needsUpdate=true};
+const CL=['a98b6b','8a7358','3b3228','2a221a','6b4a35'];hero.traverse(m=>{if(m.isMesh&&CL.includes(m.material.color.getHexString()))fab(m)});
+const a=new THREE.Vector3(),b=new THREE.Vector3(),sheets=[];let caps=[];
+function sheet(W,H,rest,color,wrap,push){const cols=wrap?W+1:W,geo=new THREE.PlaneGeometry(1,1,cols-1,H-1),m=mesh(geo,color,scene);m.material.side=THREE.DoubleSide;m.frustumCulled=false;fab(m);
+const P=[],links=[];for(let r=0;r<H;r++)for(let c=0;c<W;c++){const q=rest(c,r);P.push({p:q.clone(),o:q.clone(),home:q,r,c})}
+P.forEach((q,i)=>{const L=(dc,dr,k)=>{let c=q.c+dc;const r=q.r+dr;if(wrap)c=(c+W)%W;if(c<0||c>=W||r>=H)return;const j=r*W+c;links.push([i,j,q.home.distanceTo(P[j].home),k])};L(1,0,1);L(0,1,1);L(1,1,.4);L(-1,1,.4);L(0,2,.15)});
+sheets.push({P,links,push,draw(){for(let r=0;r<H;r++)for(let c=0;c<cols;c++){const v=P[r*W+c%W].p;geo.attributes.position.setXYZ(r*cols+c,v.x,v.y,v.z)}geo.attributes.position.needsUpdate=true;geo.computeVertexNormals()}});return m}
+const body=(v,q)=>{const R2=q.r<5?.34:.45;if(Math.abs(v.x)<R2&&v.y<1.65){const z=Math.sqrt(R2*R2-v.x*v.x);if(v.z<z)v.z=z}};
+const hips=(v,q)=>{v.y=Math.min(v.y,.93-q.r*.05);const d=Math.hypot(v.x,v.z)||.001,R2=v.y>.78?.27:.18;if(d<R2){v.x*=R2/d;v.z*=R2/d}for(const[s0,s1]of caps){b.subVectors(s1,s0);const t=Math.max(0,Math.min(1,a.subVectors(v,s0).dot(b)/b.lengthSq()));b.multiplyScalar(t).add(s0);a.subVectors(v,b);const l=a.length();if(l<.17&&l)v.copy(b).addScaledVector(a,.17/l)}};
+const cape=sheet(9,12,(c,r)=>new THREE.Vector3((c/8-.5)*(.56+r*.04),1.55-r*.11,.25+r*.022),'#4a3526',false,body);
+const skirt=sheet(24,6,(c,r)=>{const t=c/24*Math.PI*2,R2=.29+r*.028;return new THREE.Vector3(Math.sin(t)*R2,.93-r*.1,Math.cos(t)*R2*.78)},'#a98b6b',true,hips);
+const sash=[-1,1].map(d=>sheet(3,7,(c,r)=>new THREE.Vector3(d*.09+(c-1)*.045,.94-r*.09,-.24-r*.02),'#6b4a35',false,v=>{if(v.y>.4&&v.z>-.23)v.z=-.23}));
+const tabs=[cape,...sash];
+function draw(){sheets.forEach(o=>o.draw())}
+function reset(){hero.updateMatrixWorld();for(const o of sheets)for(const q of o.P){hero.localToWorld(q.p.copy(q.home));q.o.copy(q.p)}draw()}
+let acc=0;function cloth(dt,t){hero.updateMatrixWorld();acc=Math.min(acc+dt,.05);const h=1/60;
+caps=legs.map(l=>[l.position.clone(),hero.worldToLocal(l.knee.getWorldPosition(new THREE.Vector3()))]);
+while(acc>=h){acc-=h;for(const{P,links,push}of sheets){for(const q of P){if(!q.r){hero.localToWorld(q.p.copy(q.home));continue}a.subVectors(q.p,q.o).multiplyScalar(.96);q.o.copy(q.p);q.p.add(a);q.p.y-=9.8*h*h;q.p.x+=Math.sin(t/300+q.r*.5)*.3*h*h;q.p.z+=Math.sin(t/230+q.c*.6)*.6*h*h}
+for(let n=0;n<8;n++)for(const[i,j,len,k]of links){const A=P[i],B=P[j];b.subVectors(B.p,A.p);const d=b.length()||1;b.multiplyScalar((d-len)/d*k*.5);if(A.r)A.p.add(b);if(B.r)B.p.sub(b)}
+for(const q of P){if(!q.r)continue;const v=hero.worldToLocal(q.p.clone());push(v,q);v.y=Math.max(v.y,.03-hero.position.y);q.p.copy(hero.localToWorld(v))}}}
+draw()}
+return{cloth,reset,tabs,skirt}}
+function lathe(pts,col,parent){return mesh(new THREE.LatheGeometry(pts.map(([r,y])=>new THREE.Vector2(r,y)),24),col,parent)}
+function limb(a,b,rad,col,parent){const A=new THREE.Vector3(...a),d=new THREE.Vector3(...b).sub(A),L=d.length(),n=rad.length-1;const m=lathe([[0,-rad[0]*.7],...rad.map((r,i)=>[r,L*i/n]),[0,L+rad[n]*.7]],col,parent);m.position.copy(A);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());return m}
+function hand(x,y,z,parent){const n=parent.children.length;const c='#d9ab85';limb([x,y+.06,z],[x,y-.03,z],[.045,.062,.055],c,parent);for(let i=0;i<4;i++){const fx=x-.042+i*.028;limb([fx,y-.04,z],[fx,y-.12,z-.025],[.017,.015,.012],c,parent)}limb([x+.05,y+.02,z],[x+.075,y-.06,z-.04],[.022,.018,.014],c,parent);parent.children.slice(n).forEach(m=>m.userData.hand=1)}
+function init(){if(R)return true;try{R=new THREE.WebGLRenderer({antialias:true})}catch(e){hud('3D ist auf diesem Gerät nicht verfügbar.');return false}
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;$('#view').append(R.domElement);const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(60,4/3,.1,200);
+scene.add(new THREE.HemisphereLight(0xcfe6ff,0x6a5238,.7));const d=new THREE.DirectionalLight(0xffe2b0,.8);d.position.set(4,10,6);d.castShadow=true;d.shadow.mapSize.set(1024,1024);Object.assign(d.shadow.camera,{left:-10,right:10,top:12,bottom:-12});scene.add(d);
+floor=mesh(box(14,.2,18),'#101827',scene,0,-.1,0);floor.material.map=panels();
+[-7,7].forEach(x=>[-8,-3,2,7].forEach(z=>{mesh(cyl(.3,.4,4),'#59636f',scene,x,2,z);[.8,3.2].forEach(y=>mesh(cyl(.37,.37,.08),'#36BFFF',scene,x,y,z,1))}));
+const sg=new THREE.BufferGeometry(),sp=[];for(let i=0;i<600;i++)sp.push(Math.random()*120-60,Math.random()*40-5,-30-Math.random()*40);sg.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));scene.add(new THREE.Points(sg,new THREE.PointsMaterial({size:.2,color:0xffffff,fog:false})));
+const hero=new THREE.Group();scene.add(hero);const robe=lathe([[0,.84],[.25,.86],[.245,.98],[.235,1.04],[.27,1.16],[.325,1.3],[.335,1.38],[.3,1.47],[.2,1.54],[.085,1.59],[0,1.6]],'#a98b6b',hero);robe.scale.z=.72;mesh(cyl(.262,.268,.09),'#2b1d12',hero,0,.96,0).scale.z=.75;limb([0,.93,0],[0,.8,0],[.23,.24,.17],'#3b3228',hero).scale.z=.75;
+
+const legs=[-.16,.16].map(x=>{const l=new THREE.Group();l.position.set(x,.75,0);hero.add(l);limb([0,0,0],[0,-.36,0],[.12,.14,.125,.1,.088],'#3b3228',l);const k=new THREE.Group();k.position.y=-.36;l.add(k);limb([0,0,0],[0,-.29,0],[.088,.105,.095,.07,.066],'#2a221a',k);limb([0,-.14,0],[0,-.3,0],[.1,.09,.082],'#1b1410',k);mesh(ball(.11),'#241a14',k,0,-.29,-.06).scale.set(1,.75,1.6);mesh(ball(.11),'#0f0b09',k,0,-.36,-.06).scale.set(1.02,.25,1.68);l.knee=k;return l});
+for(const[S,E,H]of[[[-.29,1.45,0],[-.41,1.15,.02],[-.45,.86,-.04]],[[.29,1.45,0],[.45,1.17,.04],[.6,1.07,-.08]]]){limb(S,E,[.11,.105,.092,.072],'#8a7358',hero);limb(E,H,[.074,.08,.062,.043],'#8a7358',hero)}hand(-.45,.83,-.04,hero);
+const arm=new THREE.Group();arm.position.set(.6,1.05,-.1);hero.add(arm);hand(0,0,0,arm);mesh(cyl(.042,.048,.34),'#c4ccd4',arm,0,0,-.045);
+const saber=y=>{const m=mesh(cyl(.035,.035,1.3),'#ffffff',arm,0,y,0,1);halo(m,cyl(.075,.075,1.34),'#36BFFF');halo(m,cyl(.13,.13,1.38),'#36BFFF').material.opacity=.15;return m};blade=saber(.84);blade2=saber(-.84);
+const lamp=new THREE.PointLight(0x36bfff,1.2,5);lamp.position.set(0,.8,0);arm.add(lamp);
+const mark=mesh(new THREE.TorusGeometry(.3,.04,8,32),'#0670A8',scene,0,.05,0,1);mark.rotation.x=Math.PI/2;mark.visible=false;
+const rnd=(a,b)=>a+Math.random()*(b-a);
+for(let i=0;i<22;i++){const h=rnd(4,11),m=mesh(new THREE.ConeGeometry(rnd(3,6),h,6),'#3d4a63',scene,-50+i*4.8,h/2-2,rnd(-30,-22));m.castShadow=false}
+for(let i=0;i<40;i++){const m=mesh(new THREE.DodecahedronGeometry(rnd(.25,.9)),'#6b6f78',scene,(i%2?1:-1)*rnd(8,14),.2,rnd(-14,9));m.rotation.set(i,i*2,0)}
+mesh(ball(5),'#c98a5a',scene,18,14,-55,1).material.fog=false;
+
+const f=hero.clone(true);f.traverse(m=>{if(m.isMesh)m.material=m.material.clone()});scene.add(f);const fk=f.children[hero.children.indexOf(arm)],flegs=legs.map(l=>f.children[hero.children.indexOf(l)]);flegs.forEach(l=>l.knee=l.children.find(c=>c.isGroup));
+J={scene,cam,hero,robe,arm,legs,lamp,vx:0,vz:0,mark,...dress(hero,scene,legs),env:scenery(scene,floor)};
+const aura=mesh(new THREE.TorusGeometry(.7,.05,8,40),'#36BFFF',hero,0,.06,0,1);aura.rotation.x=Math.PI/2;
+const crown=new THREE.Group();crown.position.y=2.07;hero.add(crown);mesh(new THREE.TorusGeometry(.14,.025,8,24),'#ffd23f',crown,0,0,0,1).rotation.x=Math.PI/2;for(let i=0;i<6;i++)mesh(new THREE.ConeGeometry(.03,.12,6),'#ffd23f',crown,Math.sin(i*1.047)*.14,.06,Math.cos(i*1.047)*.14,1);
+const buddy=mesh(ball(.2),'#e8eef5',scene,-.9,1.9,4);mesh(ball(.07),'#36BFFF',buddy,0,0,-.18,1);mesh(new THREE.TorusGeometry(.21,.025,8,24),'#ffc857',buddy).rotation.x=Math.PI/2;Object.assign(J,{aura,crown,buddy,f,fk,flegs,fd:dress(f,scene,flegs)});cam.position.set(0,3.3,8.8);cam.lookAt(0,1.1,0);return true}
+const ARMOR={'8a7358':'#4a3a26','a98b6b':'#3b2f20','3b3228':'#3a2e1f','6b4a35':'#33291d','eadfca':'#5a4630','e6dcc8':'#5a4630','3d2616':'#5a3d22','543620':'#6a4a2a','6b4628':'#7a5834','d8b25a':'#9a9488'};
+function outfit(root,cape,on){root.traverse(m=>{if(!m.isMesh)return;const u=m.userData;if(u.plate)m.visible=on;else if(on){if(u.hand)m.material.color.set('#2a2119');else if(ARMOR[u.c])m.material.color.set(ARMOR[u.c])}});
+if(!cape.userData.fray){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,64,64);g.fillStyle='#000';for(let x=0;x<64;x+=3)g.fillRect(x,64-2-Math.random()*9,3,12);cape.userData.fray=new THREE.CanvasTexture(c)}
+cape.material.alphaMap=on?cape.userData.fray:null;cape.material.alphaTest=on?.5:0;cape.material.needsUpdate=true;if(on)cape.material.color.set('#24221c')}
+function paintFoe(dark){const col=dark?'#36BFFF':'#ff2020',F=J.fd;J.f.traverse(m=>{if(!m.isMesh)return;const u=m.userData;u.c=u.c||m.material.color.getHexString();m.material.color.set(!dark&&SITH[u.c]||'#'+u.c)});
+J.fk.children.forEach(b=>b.children.forEach(h=>h.material&&h.material.color.set(col)));F.skirt.material.color.set(dark?'#a98b6b':'#3a2c36');F.tabs.forEach(m=>m.material.color.set(dark?'#6b4a35':'#6e181c'));outfit(J.f,F.tabs[0],dark);if(dark)F.skirt.material.color.set('#3b2f20');F.reset()}
+function look(){const dark=isSith();J.hero.traverse(m=>{if(!m.isMesh)return;const u=m.userData;u.c=u.c||m.material.color.getHexString();m.material.color.set(dark&&SITH[u.c]||'#'+u.c)});const e=$('#stage'),a=e.clientWidth/e.clientHeight||4/3;R.setSize(e.clientWidth||640,e.clientHeight||480,false);J.cam.aspect=a;J.cam.fov=a<1?72:60;J.cam.updateProjectionMatrix();const c=blcol(),h=val('hilt');[blade,blade2].forEach(b=>b.children.forEach(h=>h.material.color.set(c)));J.lamp.color.set(c);blade2.visible=h=='2';blade.scale.y=h=='L'?1.4:1;blade.position.y=h=='L'?1.1:.84;J.robe.material.color.set(val('skin'));J.skirt.material.color.set(dark?'#3a2c36':val('skin'));J.tabs.forEach(m=>dark?m.material.color.set('#6e181c'):m.material.color.set(val('skin')).multiplyScalar(.6));J.reset();J.f.position.set(J.hero.position.x,0,J.hero.position.z-7);J.f.rotation.y=Math.PI;paintFoe(dark);outfit(J.hero,J.tabs[0],val('skin')=='#3b2f20');J.env(val('place'));J.aura.visible=has('aura');ITEMS.filter(i=>i[5]=='aura'&&has(i[0])).forEach(i=>{J.aura.visible=true;J.aura.material.color.set(i[6])});J.crown.visible=has('crown');J.buddy.visible=has('buddy');J.buddy.position.set(J.hero.position.x-.9,1.9,J.hero.position.z);if(has('gcape'))J.tabs[0].material.color.set('#d9a520');ITEMS.filter(i=>i[5]=='cape'&&has(i[0])).forEach(i=>J.tabs[0].material.color.set(i[6]))}
+['color','hilt','place','skin','fx'].forEach(k=>$('#'+k).onchange=()=>{if(R&&!running){look();R.render(J.scene,J.cam)}});
+const drop=a=>{a.forEach(o=>J.scene.remove(o.m||o));a.length=0};
+function burst(p){const f=val('fx');for(let i=0;i<14;i++){const a=i*.45,m=mesh(ball(.07),blcol(),J.scene,p.x,p.y,p.z,1);bits.push({m,t:.6,v:new THREE.Vector3(Math.cos(a)*3,f=='w'?0:f=='r'?-i*.2:Math.sin(a*3)*3,Math.sin(a)*3)})}}
+let room=null;(async()=>{try{room=await(window.claude&&window.claude.use('room'))}catch(e){}if(room)room.onPeers(()=>{},()=>{room=null})})();
+function leaveNet(){if(room)room.presence({s:null}).catch(()=>{})}
+function foeShow(v){[J.f,J.fd.skirt,...J.fd.tabs].forEach(m=>m.visible=v)}
+$('#online').onclick=()=>{$('#online').blur();if(!room){$('#netinfo').textContent='Online ist hier nicht verfügbar. Dafür musst du angemeldet sein und die Seite über eine Einladung geöffnet haben.';return}$('#go').onclick();if(!running)return;
+Object.assign(DU,{online:true,lv:1,g:Math.floor(Math.random()*1e9),peer:null,vs:null,atk:0,frc:0,foe:100,msg:'Suche Gegner …'});foeShow(false)};
+const num=(v,a,b)=>Number.isFinite(v)?Math.max(a,Math.min(b,v)):0;
+function net(t,dt){const all=room?room.peers():[],me=all.find(p=>p.sameTab);if(!me)return;const h=J.hero.position,f=J.f.position,mine=me.peer+'.'+DU.g,key=p=>p.peer+'.'+p.presence.g;
+const others=all.filter(p=>!p.sameTab&&p.kind=='viewer'&&p.presence.s=='duel');let o;
+if(!DU.peer){const inc=others.find(p=>p.presence.vs==mine&&(!DU.vs||DU.vs==key(p)));
+if(inc){DU.vs=key(inc);DU.peer=inc.peer;DU.sa=num(inc.presence.atk,0,1e9);DU.sf=num(inc.presence.frc,0,1e9);DU.last=100;foeShow(true);f.set(-num(inc.presence.x,-20,20),0,-1-num(inc.presence.z,-20,20));paintFoe(!inc.presence.sith);DU.msg='Gegner gefunden. Kampf!'}
+else{const t0=others.find(p=>key(p)==DU.vs);if(!t0||t0.presence.vs)DU.vs=null;if(!DU.vs){const c=others.find(p=>!p.presence.vs&&me.peer<p.peer);if(c)DU.vs=key(c)}}}
+else{o=others.find(p=>p.peer==DU.peer&&key(p)==DU.vs);if(!o){running=false;leaveNet();arena();hud('Dein Gegner hat das Duell verlassen.');return true}}
+if(o){const q=o.presence,k=Math.min(1,dt*14),ox=f.x,oz=f.z;f.x+=(-num(q.x,-20,20)-f.x)*k;f.z+=(-1-num(q.z,-20,20)-f.z)*k;f.y=num(q.y,0,2);J.f.rotation.y=num(q.ry,-10,10)+Math.PI;walk(J.flegs,Math.min(1,Math.hypot(f.x-ox,f.z-oz)/(dt*6||1)),t,f.y>.05);
+const a=num(q.atk,0,1e9),m=num(q.frc,0,1e9);
+if(a>DU.sa){DU.sa=a;DU.hit=.3;SFX.swing();if(gap()<2.3&&h.y<.8){clash(h);if(DU.block)DU.msg='Geblockt!';else{DU.hp-=20;SFX.hurt(),DU.msg='Du wurdest getroffen!'}}}
+if(m>DU.sf){DU.sf=m;SFX.force();const d=gap()||1;if(d<4.5){DU.stun=1.2;h.x=Math.max(-20,Math.min(20,h.x+(h.x-f.x)/d*2.5));h.z=Math.max(-20,Math.min(20,h.z+(h.z-f.z)/d*2.5));DU.msg='Macht-Stoß! Du bist betäubt.'}}
+const hp=num(q.hp,0,200);if(hp<DU.last&&DU.last<=120){DU.hits+=1;SFX.hit(),DU.msg='Treffer!'}DU.last=hp;DU.foe=hp;J.fk.rotation.x=DU.hit?-2.2*Math.sin(DU.hit/.3*Math.PI):q.bl?.6:0;J.fk.rotation.z=q.bl?.9:-.4}
+room.presence({s:'duel',g:DU.g,vs:DU.vs,x:+h.x.toFixed(2),z:+h.z.toFixed(2),y:+h.y.toFixed(2),ry:+J.hero.rotation.y.toFixed(2),atk:DU.atk,frc:DU.frc,bl:DU.block>0,hp:Math.max(0,DU.hp),sith:isSith(),tick:Math.floor(t/1000)}).catch(()=>{});
+if(o&&DU.foe<=0){end(true);return true}}
+$('#go').onclick=()=>{$('#go').blur();if(!init())return;document.querySelectorAll('.signal').forEach(n=>n.remove());if(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches&&!isFull())full(true);leaveNet();foeShow(true);J.f.rotation.x=0;$('#hud').style.fontSize='';drop(bits);running=false;J.hero.position.set(0,0,4);J.hero.rotation.y=0;J.vx=J.vz=0;aim=null;yaw=0;mx=.5;lock();J.cam.position.set(0,3.3,8.8);J.cam.lookAt(0,1.1,0);look();held.clear();
+const lv=+$('#foe').value;DU={lv,max:100+(has('life')?20:0),hp:0,foe:100,hits:0,wind:0,cd:1.5,hit:0,stun:0,force:0,block:0,fs:0,msg:'Kampf!'};DU.hp=DU.max;swing=cool=air=0;running=true;SFX.ignite();
+$('#stage').scrollIntoView({block:'nearest'});last=performance.now();const id=++run;requestAnimationFrame(t=>loop(t,id))};
+function end(win){running=false;unlock();const pts=DU.hits+(win?Math.round(DU.lv*10):0),gain=pts*5*(has('boost')?2:1);S.xp+=gain;if(win){S.wins=(S.wins||0)+1;loot(1)}S.best=Math.max(S.best,pts);save();if(win)award('Duellsieger');const msg=`${win?'Sieg!':'Niederlage.'} +${gain} XP`;if(win)party(msg);else{arena();hud(msg)}}
+function party(msg){SFX.win();const id=++run,h=J.hero.position,el=$('#hud'),cols=['#ff4f7b','#ffd23f','#36BFFF','#4dff6a','#b66bff'],base=J.hero.rotation.y;let start=null,prev=null,boom=0;el.style.fontSize='28px';hud('🏆 '+msg);
+function frame(t){if(id!=run)return;if(start===null)start=prev=t;const e=(t-start)/1000,dt=Math.max(0,Math.min(t-prev,50))/1000;prev=t;
+if(e>4.5||!$('#arena').classList.contains('show')){el.style.fontSize='';J.f.rotation.x=0;h.y=0;drop(bits);arena();hud(msg);return}
+h.y=Math.abs(Math.sin(e*4))*.8;J.hero.rotation.y=base+e*4;J.arm.rotation.x=0;J.arm.rotation.z=Math.sin(e*12)*.8;J.f.rotation.x=Math.min(1.5,e*2.5);J.f.position.y=.2*Math.min(1,e);
+boom-=dt;if(boom<0){boom=.3;const x=h.x+Math.random()*6-3,z=h.z+Math.random()*6-3,y=2.5+Math.random()*2,c=pick(cols);for(let i=0;i<24;i++){const m=mesh(box(.09,.09,.02),i%3?c:pick(cols),J.scene,x,y,z,1);bits.push({m,t:1.6,v:new THREE.Vector3(Math.random()-.5,Math.random()-.3,Math.random()-.5).multiplyScalar(5)})}}
+bits=bits.filter(b=>{b.t-=dt;b.v.y-=5*dt;b.m.position.addScaledVector(b.v,dt);b.m.rotation.x+=9*dt;b.m.rotation.y+=7*dt;if(b.t>0)return true;J.scene.remove(b.m);return false});
+J.cloth(dt,t);J.cam.position.set(h.x+Math.sin(e*1.2)*5,2.8,h.z+Math.cos(e*1.2)*5);J.cam.lookAt(h.x,1.3,h.z);R.render(J.scene,J.cam);requestAnimationFrame(frame)}
+requestAnimationFrame(frame)}
+const gap=()=>Math.hypot(J.f.position.x-J.hero.position.x,J.f.position.z-J.hero.position.z);
+const clash=p=>SFX.clash()||burst(new THREE.Vector3((p.x+J.f.position.x)/2,1.3,(p.z+J.f.position.z)/2));
+function press(k){if(!running)return;
+if(DU.online){if(k=='j'&&!cool&&!DU.block&&!DU.stun){swing=.3;cool=.5;DU.atk++;SFX.swing();if(DU.peer&&gap()<2.3){J.hero.rotation.y=Math.atan2(J.hero.position.x-J.f.position.x,J.hero.position.z-J.f.position.z);clash(J.hero.position)}return}if(k=='k'){if(!DU.force){DU.force=5;SFX.force();DU.frc++;DU.msg='Macht-Stoß!'}return}if(k=='j')return}const h=J.hero.position,f=J.f.position;
+if(k=='j'&&!cool&&!DU.block){swing=.3;cool=.5;SFX.swing();if(gap()<2.3){J.hero.rotation.y=Math.atan2(h.x-f.x,h.z-f.z);clash(h);if(!DU.stun&&Math.random()<.18*DU.lv)DU.msg='Gegner blockt!';else{DU.foe-=20;DU.hits++;SFX.hit(),DU.msg='Treffer!';if(DU.foe<=0)end(true)}}}
+if(k=='q'){DU.block=.7;SFX.block()}
+if(k==' '&&!air){air=.7;SFX.jump()}
+if(k=='k'&&!DU.force){DU.force=5;SFX.force();if(gap()<4.5){DU.stun=1.2;DU.wind=0;const d=gap()||1;f.x=Math.max(-20,Math.min(20,f.x+(f.x-h.x)/d*2.5));f.z=Math.max(-20,Math.min(20,f.z+(f.z-h.z)/d*2.5));burst(f.clone().setY(1.2));DU.msg='Macht-Stoß!'}else DU.msg='Zu weit weg für die Macht'}}
+function walk(legs,v,t,jump){legs.forEach((g,i)=>{const w=t/95+i*Math.PI,m=jump?0:v;g.rotation.x=Math.sin(w)*.75*m;g.knee.rotation.x=jump?-.9:-Math.max(0,Math.cos(w))*1.1*m})}
+function loop(t,id){if(!running||id!=run)return;const dt=Math.max(0,Math.min(t-last,50))/1000;last=t;const h=J.hero.position,f=J.f.position;
+for(const k of['cd','hit','stun','force','block'])DU[k]=Math.max(0,DU[k]-dt);
+swing=Math.max(0,swing-dt);cool=Math.max(0,cool-dt);air=Math.max(0,air-dt);h.y=Math.sin(air/.7*Math.PI)*1.6;J.arm.rotation.x=swing?-2.2*Math.sin(swing/.3*Math.PI):0;J.arm.rotation.z=DU.block?.9:-.4;
+let dx=joy.x+(held.has('d')?1:0)-(held.has('a')?1:0),dz=joy.y+(held.has('s')?1:0)-(held.has('w')?1:0);
+if(!isFull())mx=.5;else if(!isFree()&&!document.pointerLockElement&&(mx<.04||mx>.96))yaw+=(mx<.5?2.2:-2.2)*dt;const sn=Math.sin(yaw),cs=Math.cos(yaw);[dx,dz]=[dx*cs+dz*sn,dz*cs-dx*sn];if(DU.online&&DU.stun){dx=dz=0;aim=null}if(dx||dz)aim=null;else if(aim){dx=aim.x-h.x;dz=aim.z-h.z;if(Math.hypot(dx,dz)<.15){aim=null;dx=dz=0}}
+const l=Math.max(1,Math.hypot(dx,dz)),ease=Math.min(1,dt*10);J.vx+=(dx/l*6-J.vx)*ease;J.vz+=(dz/l*6-J.vz)*ease;h.x=Math.max(-20,Math.min(20,h.x+J.vx*dt));h.z=Math.max(-20,Math.min(20,h.z+J.vz*dt));
+J.mark.visible=!!aim;if(aim)J.mark.position.set(aim.x,.05,aim.z);const v=Math.hypot(J.vx,J.vz)/6,r=J.hero.rotation,want=v>.1?Math.atan2(-J.vx,-J.vz):isFull()?yaw:r.y;r.y+=Math.atan2(Math.sin(want-r.y),Math.cos(want-r.y))*ease;walk(J.legs,v,t,air);
+if(DU.online){if(net(t,dt))return}else{
+const d=gap()||1;let move=0;J.f.rotation.y=Math.atan2(f.x-h.x,f.z-h.z);
+if(!DU.stun){if(DU.wind){DU.wind-=dt;if(DU.wind<=0){DU.wind=0;DU.hit=.3;SFX.swing();DU.cd=1.8/DU.lv;if(d<2.3&&h.y<.8){clash(h);if(DU.block)DU.msg='Geblockt!';else{DU.hp-=Math.round(14+4*DU.lv);SFX.hurt(),DU.msg='Du wurdest getroffen!'}}else DU.msg='Ausgewichen!'}}
+else if(d>1.7){move=1;const sp=2.2*DU.lv*dt;f.x+=(h.x-f.x)/d*sp;f.z+=(h.z-f.z)/d*sp}else if(!DU.cd){DU.wind=.8/DU.lv;SFX.warn();DU.msg='Achtung!'}}
+if(d<1.1){f.x-=(h.x-f.x)/d*(1.1-d);f.z-=(h.z-f.z)/d*(1.1-d)}
+J.fk.rotation.x=DU.wind?1:DU.hit?-2.2*Math.sin(DU.hit/.3*Math.PI):0;J.fk.rotation.z=-.4;walk(J.flegs,move*.7,t,0)}
+if(!J.sun){J.sun=J.scene.children.find(o=>o.isDirectionalLight);J.scene.add(J.sun.target)}J.sun.position.set(h.x+4,10,h.z+6);J.sun.target.position.set(h.x,0,h.z);J.env.tick(dt,t,h,f);J.cloth(dt,t);J.fd.cloth(dt,t);J.buddy.position.lerp(new THREE.Vector3(h.x-.9,1.9+h.y+Math.sin(t/300)*.12,h.z+.2),Math.min(1,dt*4));{const a=Math.sin(yaw),b=Math.cos(yaw);J.cam.position.set(h.x+a*4.8,3.3,h.z+b*4.8);J.cam.lookAt(h.x-a*4,1.1,h.z-b*4)}
+bits=bits.filter(b=>{b.t-=dt;b.m.position.addScaledVector(b.v,dt);if(b.t>0)return true;J.scene.remove(b.m);return false});
+hud(DU.online&&!DU.peer?'Suche Gegner … Die andere Person muss ebenfalls „Online-Duell“ drücken.':`Du ${Math.max(0,DU.hp)} ❤ · Gegner ${Math.max(0,DU.foe)} ❤ · ${DU.msg}${DU.force?' · Macht in '+Math.ceil(DU.force)+' s':''}`);
+if(DU.hp<=0){R.render(J.scene,J.cam);return end(false)}R.render(J.scene,J.cam);requestAnimationFrame(t=>loop(t,id))}
+document.querySelectorAll('[data-a]').forEach(b=>b.onpointerdown=e=>{e.preventDefault();press(b.dataset.a)});
+const st=$('#stick'),knob=st.querySelector?st.querySelector('i'):st.firstChild,stage=$('#stage');let jid=null,lid=null,ox=0,oy=0,lx=0;
+function stickTo(x,y){let dx=(x-ox)/45,dy=(y-oy)/45;const l=Math.max(1,Math.hypot(dx,dy));joy.x=dx/l;joy.y=dy/l;knob.style.transform=`translate(${joy.x*32}px,${joy.y*32}px)`}
+function release(id){if(id==jid){jid=null;joy.x=joy.y=0;knob.style.transform=''}if(id==lid)lid=null}
+// Der Joystick steht fest. Finger darauf: laufen. Wischen irgendwo anders: Kamera drehen.
+stage.addEventListener('touchstart',e=>{if(e.target.closest&&e.target.closest('button'))return;e.preventDefault();const r=st.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+for(const t of e.changedTouches){if(jid===null&&Math.hypot(t.clientX-cx,t.clientY-cy)<r.width){jid=t.identifier;ox=cx;oy=cy;stickTo(t.clientX,t.clientY)}else if(lid===null){lid=t.identifier;lx=t.clientX}}},{passive:false});
+stage.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches){if(t.identifier===jid)stickTo(t.clientX,t.clientY);else if(t.identifier===lid){yaw-=(t.clientX-lx)*.008;lx=t.clientX}}},{passive:false});
+['touchend','touchcancel'].forEach(n=>stage.addEventListener(n,e=>{for(const t of e.changedTouches)release(t.identifier)}));
+stage.addEventListener('contextmenu',e=>e.preventDefault());
+function refit(){if(R&&$('#arena').classList.contains('show')){look();R.render(J.scene,J.cam)}}
+function full(on){const st=$('#stage');st.classList.toggle('full',on);if(on&&running)lock();if(!on){unlock();yaw=0}try{const q=on?st.requestFullscreen&&st.requestFullscreen():document.fullscreenElement&&document.exitFullscreen();q&&q.catch(()=>{})}catch(e){}requestAnimationFrame(refit)}
+$('#fsopen').onclick=()=>{$('#fsopen').blur();full(true)};$('#fs').onclick=()=>{$('#fs').blur();full(!$('#stage').classList.contains('full'))};
+$('#again').onclick=()=>{$('#again').blur();$('#go').click()};
+addEventListener("resize",refit);document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)$('#stage').classList.remove("full");refit()});
+addEventListener('keydown',e=>{if(e.key=='Escape')full(false)});
+let aim=null;const ray=(x,y)=>{const rc=new THREE.Raycaster();rc.setFromCamera({x,y},J.cam);return rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3())};
+$('#view').onpointermove=e=>{if(e.pointerType!='mouse'||!running||isFull())return;const b=$('#view').getBoundingClientRect();aim=ray((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2)};
+$('#view').onpointerdown=e=>{if(e.pointerType=='mouse'&&e.button==0){e.preventDefault();if(running)lock();press('j')}};
+let yaw=0,mx=.5;const isFree=()=>$('#stage').classList.contains('free');
+addEventListener('keydown',e=>{if(e.key=='Control'&&isFull()){$('#stage').classList.add('free');unlock();held.clear();aim=null}});const isFull=()=>$('#stage').classList.contains('full');
+function lock(){const v=$('#view');$('#stage').classList.remove('free');if(!isFull()||!v.requestPointerLock||document.pointerLockElement==v)return;try{const q=v.requestPointerLock();q&&q.catch(()=>{})}catch(e){}}
+function unlock(){if(document.pointerLockElement)document.exitPointerLock()}
+document.addEventListener('mousemove',e=>{if(!running||!isFull()||isFree())return;yaw-=(e.movementX||0)*.004;mx=e.clientX/innerWidth;aim=null});
+addEventListener('keyup',e=>held.delete(e.key.toLowerCase()));addEventListener('blur',()=>held.clear());
+// je Frage: Text|richtig|falsch|falsch
+const LV={Einfach:[25,`Wie heißt Han Solos Schiff?|Millennium Falcon|Tantive IV|Slave I
+Welche Farbe hat Vaders Klinge?|Rot|Grün|Blau
+Wo leben die Ewoks?|Endor|Hoth|Naboo
+Wer ist Lukes Schwester?|Leia|Padmé|Rey
+Wer ist Lukes Vater?|Anakin Skywalker|Obi-Wan Kenobi|Han Solo
+Zu welcher Spezies gehört Chewbacca?|Wookiee|Ewok|Jawa
+Wie viele Sonnen hat Tatooine am Himmel?|Zwei|Eine|Drei
+Was ist R2-D2?|Ein Droide|Ein Wookiee|Ein Raumschiff
+Wie heißt die Superwaffe des Imperiums?|Todesstern|Sonnenhammer|Sternenfaust
+Welche Farbe hat Yodas Klinge?|Grün|Rot|Violett
+Wie heißt die Waffe der Jedi?|Lichtschwert|Blaster|Elektrostab`],
+Mittel:[20,`Wer bildet Luke auf Dagobah aus?|Yoda|Mace Windu|Qui-Gon Jinn
+Wer befiehlt Order 66?|Palpatine|Count Dooku|Darth Maul
+Wie heißt Chewbaccas Heimat?|Kashyyyk|Kessel|Kamino
+Wo entsteht die Klonarmee?|Kamino|Geonosis|Coruscant
+Wer war Obi-Wans Meister?|Qui-Gon Jinn|Yoda|Ki-Adi-Mundi
+Über welchem Planeten schwebt Cloud City?|Bespin|Jakku|Alderaan
+Von welchem Planeten stammt Padmé?|Naboo|Alderaan|Corellia
+Wo duellieren sich Obi-Wan und Anakin?|Mustafar|Hoth|Geonosis
+Wer hat C-3PO gebaut?|Anakin|Luke|Lando
+Wie lautet Kylo Rens Geburtsname?|Ben Solo|Jacen Solo|Cassian Andor
+Wo lebt Rey zu Beginn von Episode VII?|Jakku|Tatooine|Dagobah`],
+Schwer:[15,`In welcher Zelle sitzt Leia auf dem Todesstern?|2187|1138|3263
+Wer lässt Han in Karbonit einfrieren?|Darth Vader|Boba Fett|Jabba
+Wie heißt Boba Fetts Vater?|Jango Fett|Cad Bane|Greedo
+Wie heißt Lukes Tante?|Beru|Shmi|Mon
+Wessen Padawan war Ahsoka?|Anakin|Obi-Wan|Yoda
+Wer besiegt Qui-Gon Jinn?|Darth Maul|Count Dooku|Darth Vader
+Wie heißt die Hauptstadt von Naboo?|Theed|Mos Espa|Tipoca City
+Wie heißt das Podrennen in Episode I?|Boonta-Eve-Classic|Mos-Eisley-Cup|Kessel-Rennen
+Wie heißt Anakins Mutter?|Shmi|Beru|Breha
+Welche Farbe hat Mace Windus Klinge?|Violett|Blau|Grün
+Wie heißt die Basis auf Hoth?|Echo-Basis|Yavin-Basis|Starkiller-Basis`],
+Meister:[12,`In welchem Zellenblock wird Leia gefangen gehalten?|AA-23|TK-421|ZZ-9
+Welche Nummer hat die Müllpresse im Todesstern?|3263827|2187421|1138094
+Wer sitzt in Episode VI mit Lando im Falcon?|Nien Nunb|Wedge Antilles|Admiral Ackbar
+Wie heißt Dooku als Sith?|Darth Tyranus|Darth Plagueis|Darth Sidious
+Wie heißt Palpatine als Sith?|Darth Sidious|Darth Bane|Darth Tyranus
+Welches Rufzeichen hat Luke bei Yavin?|Rot Fünf|Gold Führer|Blau Zwei
+Wie heißt Lukes Onkel mit Nachnamen?|Lars|Whitesun|Organa
+Welche Kennung hat der Sturmtruppler, dessen Posten Luke und Han nutzen?|TK-421|FN-2187|CT-7567
+In wie vielen Parsec will Han den Kessel-Flug geschafft haben?|Weniger als 12|Weniger als 20|Genau 15
+Wer ist der Klonkommandant an Obi-Wans Seite bei Utapau?|Cody|Rex|Wolffe
+Wie heißt die Droidenfabrik-Welt aus Episode II?|Geonosis|Felucia|Mygeeto`]};
+let qs,qi,score,timer,level,limit;
+const holo=$('#holo'),holoSet=(open,text)=>{holo.classList.toggle('open',open);$('#secret').textContent=text};
+const parse=l=>LV[l][1].split('\n').map(r=>r.split('|'));
+function best(){S.quiz=S.quiz||{};$('#qbest').textContent='🏆 Bestwerte: '+[...Object.keys(LV),'Tagesquiz'].map(k=>k+' '+(S.quiz[k]||0)).join(' · ')}
+[...Object.keys(LV),'Tagesquiz'].forEach(k=>{const b=document.createElement('button');b.textContent=k=='Tagesquiz'?'📅 '+k:`${k} (${LV[k][0]} s)`;b.onclick=()=>{level=k;
+if(k=='Tagesquiz'){const all=Object.keys(LV).flatMap(parse);let n=day;qs=[];while(qs.length<10){n=(n*73+41)%all.length+all.length*(qs.length+1);const q=all[n%all.length];if(!qs.includes(q)&&!qs.some(o=>o[0]==q[0]))qs.push(q);else n+=1}limit=20}
+else{qs=parse(k).sort(()=>Math.random()-.5).slice(0,10);limit=LV[k][0]}
+qi=score=0;holoSet(false,'');ask()};$('#levels').append(b)});best();
+function ask(){clearInterval(timer);const b=$('#qbox');holo.style.setProperty('--glow',8+score/3+'px');
+if(qi==10){const rank=['Junger Padawan','Jedi-Schüler','Jedi-Ritter','Jedi-Meister','Großmeister'][Math.max(0,Math.ceil(score/20)-1)],won=score>=60;S.quiz=S.quiz||{};S.quiz[level]=Math.max(S.quiz[level]||0,score);const xp=score;S.xp+=xp;if(won)loot(1);save();best();
+b.innerHTML=`<div class="panel"><h3>${score} Punkte: ${rank}</h3><p>+${xp} XP. ${won?'Das Holocron öffnet sich!':'Ab 60 Punkten öffnet sich das Holocron.'}</p>${score==100?'✨ Geheimer Titel: Hüter des Holocrons':''}</div>`;
+if(won){holoSet(true,pick(['Wissen ist der erste Schritt zur Macht.','Geheimnis: Yodas Stimme und Puppe führte Frank Oz.','Geheimnis: Vaders Atem entstand mit einem Tauchregler.','Geheimnis: 1977 begann alles mit „Eine neue Hoffnung“.']));award('Holocron geöffnet')}if(score==100)award('Hüter des Holocrons');return}
+const[q,right,...w]=qs[qi];let left=limit;b.innerHTML=`<div class="panel"><p><b></b></p><div class="row"></div><p></p></div>`;b.querySelector('b').textContent=q;const clock=b.querySelector('p:last-child');const show_=()=>clock.textContent=`Frage ${qi+1}/10 · noch ${left} s · ${score} Punkte`;show_();
+[right,...w].sort(()=>Math.random()-.5).forEach(a=>{const o=document.createElement('button');o.textContent=a;o.onclick=()=>done(a==right);b.querySelector('.row').append(o)});
+timer=setInterval(()=>{left--;show_();if(left<=0)done(false)},1000);
+function done(ok){clearInterval(timer);score+=ok?10:0;say(ok?'BEEP BOOP! Richtig!':'Bzzt. Richtig wäre: '+right);qi++;ask()}}
+
+const DAILY=[['Smaragdklinge','blade','#00d084'],['Magentaklinge','blade','#ff2bd6'],['Karmesin-Cape','cape','#8c1224'],['Eisklinge','blade','#b8f1ff'],['Sonnen-Aura','aura','#ffb000'],['Königsblaues Cape','cape','#1b3f9c'],['Bernsteinklinge','blade','#ffb327'],['Giftgrüne Aura','aura','#7dff2a'],['Schneeweißes Cape','cape','#e8edf2'],['Indigoklinge','blade','#6a5cff'],['Rosen-Aura','aura','#ff5c9a'],['Waldläufer-Cape','cape','#1f5c38'],['Korallenklinge','blade','#ff6f61'],['Violette Aura','aura','#b66bff']];
+const TODAY=Math.floor(Date.now()/864e5),ICO={blade:'⚔️',cape:'🧥',aura:'💫'};
+DAILY.forEach(([n,k,c],i)=>ITEMS.push(['d'+i,n,k=='blade'?120:180,'Gibt es nur an seinem Tag im Shop.',k=='blade'?c:'',k,c]));
+function card(it,sale){const[id,name,price,text,,kind,color]=it,own=S.own.includes(id),money=S.xp-S.spent,cost=sale?Math.round(price*.7):price,d=document.createElement('div');d.className='card item'+(sale?' sale':'')+(own?' owned':'');
+const ic={pink:'⚔️',orange:'⚔️',cyan:'⚔️',aura:'💫',gcape:'🧥',buddy:'🤖',crown:'👑',life:'❤️',boost:'🚀'}[id]||ICO[kind];
+d.innerHTML=`${sale?'<em>'+sale+'</em>':''}<span class="ic" style="--c:${color||it[4]||'#36BFFF'}">${ic}</span><h3>${name}</h3><p>${text}</p><button></button>`;const b=d.querySelector('button');
+b.textContent=own?(S.off.includes(id)?'Anlegen':'✓ Angelegt · ablegen'):money>=cost?`Kaufen · ${cost} XP`:`🔒 ${cost} XP (fehlen ${cost-money})`;b.disabled=!own&&money<cost;
+b.onclick=()=>{if(own)S.off=S.off.includes(id)?S.off.filter(i=>i!=id):[...S.off,id];else{S.own.push(id);S.spent+=cost;award('Erster Einkauf')}save();shop()};return d}
+function shop(){const byId=id=>ITEMS.find(i=>i[0]==id),today=byId('d'+TODAY%DAILY.length),deal=ITEMS[TODAY%9];
+$('#wallet').innerHTML=`<b>${S.xp-S.spent}</b> XP Guthaben`;const g=$('#gift');g.disabled=S.gift==TODAY;g.textContent=S.gift==TODAY?'Geschenk abgeholt · morgen wieder':'🎁 Tagesgeschenk: 25 XP';g.onclick=()=>{S.gift=TODAY;S.xp+=25;save();shop()};
+$('#daydeal').innerHTML='';$('#daydeal').append(card(today,'NEU HEUTE'),card(deal,'−30 %'));
+$('#items').innerHTML='';ITEMS.filter(i=>!i[0].startsWith('d')||S.own.includes(i[0])).forEach(i=>$('#items').append(card(i)))}
+const ACH=[['Seite gewählt','⚖️','Mach den Test unter Entdecken'],['Trainierter Padawan','🥋','10 Punkte in einem Duell'],['Duellsieger','🏆','Gewinne ein Duell'],['Geheime Planetenkarte','🗺️','Besuche 5 Planeten'],['Holocron geöffnet','🔷','Mindestens 60 Quizpunkte'],['Hüter des Holocrons','✨','100 Quizpunkte'],['Erster Einkauf','🛒','Kaufe etwas im Shop'],['Versteckter Droide','🤖','Halte einen Planeten lange gedrückt'],['Geheime Galaxie','🌌','Ein alter Spiele-Code …'],['Order 66','🔴','Eine berühmte Zahl tippen'],['Kinojahr 1977','🎬','Wann begann alles?'],['Dark Archives','🕳️','Folge den Hinweisen'],['Hyperspace-Modus','⚡','Umschalt und eine Taste']];
+function achievements(){const n=ACH.filter(a=>S.ach.includes(a[0])).length;$('#alist').innerHTML=`<div class="panel"><b>${n} von ${ACH.length} Erfolgen</b><div class="bar"><i style="width:${n/ACH.length*100}%"></i></div>XP gesamt: ${S.xp} · Arena-Rekord: ${S.best} · Planeten: ${S.planets.length}/${P.length}</div><div class="grid row">${ACH.map(([a,i,h])=>{const got=S.ach.includes(a);return`<div class="card medal${got?' got':''}"><span>${got?i:'🔒'}</span><b>${a}</b><small>${got?'Freigeschaltet':h}</small></div>`}).join('')}</div>`}
+const tips=['Halte einen Planeten lange gedrückt …','Alte Codes wirken hier noch. 1977, 66 …','Fünf Planeten enthüllen eine Karte.','Quizfrage: Wer baute C-3PO? (Anakin!)','Ich habe ein schlechtes Gefühl bei der Sache.'];
+$('#bot').onclick=()=>say('BEEP BOOP! '+pick(Math.random()<.5?facts:tips));
+let typed='',keys=[];const konami='ArrowUp,ArrowUp,ArrowDown,ArrowDown,ArrowLeft,ArrowRight,ArrowLeft,ArrowRight,b,a';
+addEventListener('keydown',e=>{if(e.target.matches('input,select'))return;
+if(running){const k=e.key.toLowerCase();if('wasdjeq '.includes(k)){e.preventDefault();held.add(k);if(!e.repeat)press(k=='e'?'k':k)}return}
+keys=[...keys,e.key.length==1?e.key.toLowerCase():e.key].slice(-10);typed=(typed+e.key.toLowerCase()).slice(-6);
+const fx=(cl,m)=>{document.body.classList.add(cl);say(m);award(m);setTimeout(()=>document.body.classList.remove(cl),4000)};
+if(keys.join()==konami){award('Geheime Galaxie');show('dark');hyper()}
+if(typed.endsWith('66'))fx('order66','Order 66');
+if(typed.endsWith('1977'))fx('retro','Kinojahr 1977');
+if(typed.endsWith('sith')){award('Dark Archives');show('dark')}
+if(e.shiftKey&&e.key=='H'){award('Hyperspace-Modus');hyper(null,5000)}});
+[['map','🌌','Galaxy Map','Planeten entdecken'],['arena','⚔️','Arena','3D-Duell, auch online'],['db','📚','Database','Das Lexikon'],['quiz','🧠','Holocron','Teste dein Wissen'],['hangar','🚀','Hangar','Raumschiffe'],['shop','🛒','Shop','Extras für XP'],['more','✨','Entdecken','Test, Zeitleiste, Sounds'],['ach','🏆','Erfolge','Deine Medaillen'],['mission','🗺️','Missionen','Belohnungen verdienen'],['inv','🎒','Inventar','Deine Fundstücke'],['profil','👤','Profil','Level und Codes']].forEach(([id,i,n,t])=>{const b=document.createElement('button');b.className='card';b.innerHTML=`<span>${i}</span><b>${n}</b><small>${t}</small>`;b.onclick=()=>show(id);$('#tiles').append(b)});
+function homeStats(){$('#stats').innerHTML=[[S.xp-S.spent,'XP Guthaben'],[S.best,'Arena-Rekord'],[S.planets.length+'/'+P.length,'Planeten'],[S.ach.length,'Erfolge']].map(([v,l])=>`<div><b>${v}</b>${l}</div>`).join('')}
+{const c=D[day%D.length];$('#cotd').textContent=c[0]+': '+c[2]}
+let actx=null,muted=false;
+function ac(){const A=window.AudioContext||window.webkitAudioContext;if(!A)return null;actx=actx||new A();if(actx.state=='suspended')actx.resume();return actx}
+function tone(f,to,dur,type='sine',vol=.12,delay=0){const c=!muted&&ac();if(!c)return;const o=c.createOscillator(),g=c.createGain(),t=c.currentTime+delay;o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+dur);g.gain.setValueAtTime(vol*.4,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+dur)}
+let nbuf=null,humN=null;
+// gefiltertes Rauschen: Grundlage für Zischen, Knistern und Druckwellen
+function noiseFx(dur,type,f0,f1,vol,delay=0,q=1,att=.02){const c=!muted&&ac();if(!c)return;if(!nbuf){nbuf=c.createBuffer(1,c.sampleRate*2,c.sampleRate);const d=nbuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+const src=c.createBufferSource(),fl=c.createBiquadFilter(),g=c.createGain(),t=c.currentTime+delay;src.buffer=nbuf;fl.type=type;fl.Q.value=q;fl.frequency.setValueAtTime(f0,t);fl.frequency.exponentialRampToValueAtTime(f1,t+dur);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(vol*.4,t+att);g.gain.exponentialRampToValueAtTime(.001,t+dur);src.connect(fl);fl.connect(g);g.connect(c.destination);src.start(t);src.stop(t+dur+.05)}
+const SFX={droid:()=>[900,1500,700,1900,1100].forEach((f,i)=>tone(f,f*(i%2?.7:1.4),.09,'square',.05,i*.1)),
+swing:()=>{const r=.85+Math.random()*.3;noiseFx(.32,'bandpass',300*r,2200*r,.22,0,3,.12);tone(95*r,210*r,.16,'sawtooth',.07);tone(210*r,80*r,.22,'sawtooth',.06,.14)},
+clash:()=>{noiseFx(.12,'highpass',3000,1500,.3,0,1,.003);for(let i=0;i<7;i++)noiseFx(.04,'bandpass',2000+Math.random()*4000,1000,.18,.05+i*.035,6,.003);tone(1900,500,.14,'square',.05);tone(130,45,.35,'sawtooth',.12)},
+hit:()=>{noiseFx(.35,'lowpass',2500,200,.3,0,1,.005);tone(180,40,.3,'sine',.3)},
+hurt:()=>{tone(110,35,.4,'sine',.35);noiseFx(.25,'lowpass',900,100,.3,0,1,.005);tone(240,120,.2,'square',.05,.05)},
+force:()=>{noiseFx(.45,'lowpass',80,900,.3,0,4,.4);tone(40,95,.45,'sine',.2);tone(130,28,1.1,'sine',.45,.42);noiseFx(1,'bandpass',1400,90,.45,.42,1.5,.02);[660,990,1320].forEach((f,i)=>tone(f,f*.5,.8,'sine',.025,.45+i*.06))},
+jump:()=>noiseFx(.3,'bandpass',200,900,.15,0,2,.1),
+block:()=>{tone(160,320,.12,'sawtooth',.08);noiseFx(.1,'highpass',2000,4000,.08)},
+ignite:()=>{noiseFx(.7,'bandpass',200,3000,.25,0,4,.35);tone(45,115,.6,'sawtooth',.14);tone(90,230,.6,'sawtooth',.05)},
+warn:()=>tone(300,620,.3,'triangle',.07),
+laser:()=>tone(1600,200,.25,'sawtooth',.07),hyper:()=>tone(80,1400,1.2,'triangle',.14),win:()=>[392,523,659,784,1047].forEach((f,i)=>tone(f,f,.3,'triangle',.12,i*.14))};
+// leises Schwert-Summen während des Duells
+function hum(){const c=!muted&&ac();if(!c||humN)return;const g=c.createGain(),f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=320;g.gain.value=.008;f.connect(g);g.connect(c.destination);humN={g,o:[92,93.4,184].map(v=>{const o=c.createOscillator();o.type='sawtooth';o.frequency.value=v;o.connect(f);o.start();return o})}}
+setInterval(()=>{if(humN&&(!running||muted)){humN.o.forEach(o=>o.stop());humN.g.disconnect();humN=null}else if(!humN&&running&&!muted)hum()},200);
+// Vier eigene, live erzeugte Ambient-Stücke: Akkorde (Halbtöne ab 110 Hz), Dauer, Klang, Glockentöne
+const TRACKS=[{n:'Sternennebel',c:[[0,7,12,16],[-4,3,8,12],[-7,5,9,12],[-2,5,10,14]],len:8,w:'sine',mel:[24,28,31,35,36],p:.55},
+{n:'Mondlicht-Orbit',c:[[-3,4,9,12],[-7,0,9,16],[0,7,11,16],[-5,2,7,11]],len:7,w:'triangle',mel:[21,24,26,28,33],p:.7},
+{n:'Tiefer Raum',c:[[-12,-5,0,3],[-14,-7,-2,5],[-16,-9,-4,3]],len:12,w:'sine',mel:[12,15,19],p:.25},
+{n:'Kristallgalaxie',c:[[2,9,14,18],[-1,6,11,14],[-5,2,11,14],[-3,4,13,16]],len:6,w:'sine',mel:[26,30,33,37,38,42],p:.85}];
+let drone=null,track=(S.track||0)%TRACKS.length;
+const hz=n=>110*Math.pow(2,n/12);
+function voice(c,out,f,t,dur,type,vol,att){const o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(vol,t+att);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(out);o.start(t);o.stop(t+dur+.1)}
+function stopMusic(){if(!drone)return;clearInterval(drone.timer);const{g}=drone,t=actx.currentTime;g.gain.setValueAtTime(g.gain.value,t);g.gain.linearRampToValueAtTime(0,t+.6);setTimeout(()=>g.disconnect(),800);drone=null}
+function startMusic(){const c=ac();if(!c)return;stopMusic();const g=c.createGain(),tr=TRACKS[track];g.gain.value=.22;g.connect(c.destination);let next=c.currentTime+.1,i=0;
+const plan=()=>{while(next<c.currentTime+2){tr.c[i%tr.c.length].forEach(n=>{voice(c,g,hz(n),next,tr.len*1.5,tr.w,.035,tr.len*.35);voice(c,g,hz(n)*1.004,next,tr.len*1.5,'sine',.022,tr.len*.4)});
+for(let k=1;k<tr.len;k++)if(Math.random()<tr.p*.6){const f=hz(pick(tr.mel));[0,.45,.9].forEach((d,e)=>voice(c,g,f,next+k+d,2.5,'sine',.03/(e*2+1),.03))}
+next+=tr.len;i++}};plan();drone={g,timer:setInterval(plan,500)}}
+const mOn=document.createElement('button'),mNext=document.createElement('button'),mb=document.createElement('button');
+function musicUI(){const t=TRACKS[track].n;mOn.textContent=drone?'⏸ '+t:'🎵 Musik';mNext.textContent='⏭';mb.textContent=drone?'⏸ Musik aus':'▶ '+t;mOn.setAttribute('aria-label','Musik an oder aus');mNext.setAttribute('aria-label','Nächstes Stück')}
+function toggleMusic(){if(drone){stopMusic();S.music=false}else{muted=false;mute.textContent='🔊';startMusic();S.music=true}save();musicUI()}
+function nextTrack(){track=(track+1)%TRACKS.length;S.track=track;muted=false;mute.textContent='🔊';startMusic();S.music=true;save();musicUI();say('🎵 '+TRACKS[track].n)}
+mOn.onclick=toggleMusic;mNext.onclick=nextTrack;mb.onclick=toggleMusic;
+function toast(t){const d=document.createElement('div');d.className='toast';d.textContent='🏅 Erfolg: '+t;document.body.append(d);setTimeout(()=>d.remove(),3500);SFX.win()}
+const mute=document.createElement('button');mute.textContent='🔊';mute.setAttribute('aria-label','Ton an oder aus');mute.onclick=()=>{muted=!muted;mute.textContent=muted?'🔇':'🔊';if(muted){stopMusic();musicUI()}};$('#nav').append(mOn,mNext,mute);
+[['🤖 Droide','droid'],['⚔️ Schwung','swing'],['💥 Treffer','clash'],['🔫 Laser','laser'],['🚀 Hyperraum','hyper'],['✋ Macht','force'],['✨ Zündung','ignite'],['🎺 Fanfare','win']].forEach(([n,k])=>{const b=document.createElement('button');b.textContent=n;b.onclick=SFX[k];$('#sounds').append(b)});
+const nb=document.createElement('button');nb.textContent='⏭ Stück wechseln';nb.onclick=nextTrack;$('#sounds').append(mb,nb);musicUI();
+if(S.music){const go_=e=>{removeEventListener('pointerdown',go_);if(!drone&&e.target!==mOn&&e.target!==mNext&&e.target!==mb&&e.target!==mute){startMusic();musicUI()}};addEventListener('pointerdown',go_)}
+const SIDE=[['Ein Freund macht einen Fehler. Du …','hilfst ihm, ihn zu beheben.','lässt ihn spüren, was er getan hat.'],['Du findest große Macht. Du …','nutzt sie vorsichtig für andere.','nutzt sie, um deine Ziele zu erreichen.'],['Jemand provoziert dich. Du …','atmest durch und bleibst ruhig.','schlägst sofort zurück.'],['Regeln sind für dich …','ein Schutz für alle.','etwas für Schwächere.'],['Im Team bist du …','der, der zuhört.','der, der befiehlt.'],['Vor einer Prüfung …','übst du geduldig.','suchst du die Abkürzung.']];
+let si=0,dark=0;
+function side_(){const b=$('#side');if(si==SIDE.length){const p=Math.round(dark/SIDE.length*100);b.innerHTML=`<p><b>${p<50?'Du gehörst zur hellen Seite ✨':p>50?'Die dunkle Seite zieht dich an 🔥':'Du bist ein Grauer Wanderer ⚖️'}</b></p><div class="bar dual"><i style="width:${p}%"></i></div><p>${100-p} % hell · ${p} % dunkel</p><button>Nochmal</button>`;b.querySelector('button').onclick=()=>{si=dark=0;side_()};award('Seite gewählt');return}
+const[q,l,d]=SIDE[si];b.innerHTML=`<p>${si+1}/6 · ${q}</p><div class="row"></div>`;[[l,0],[d,1]].sort(()=>Math.random()-.5).forEach(([t,v])=>{const o=document.createElement('button');o.textContent=t;o.onclick=()=>{dark+=v;si++;side_()};b.querySelector('.row').append(o)})}
+side_();
+$('#line').innerHTML=[['32 VSY','Invasion von Naboo','Anakin trifft die Jedi.'],['22 VSY','Schlacht von Geonosis','Die Klonkriege beginnen.'],['19 VSY','Order 66','Das Imperium entsteht.'],['0','Schlacht von Yavin','Der erste Todesstern wird zerstört.'],['3 NSY','Schlacht um Hoth','Die Rebellen fliehen.'],['4 NSY','Schlacht von Endor','Der Imperator wird besiegt.'],['9 NSY','Der Mandalorianer','Din Djarin findet Grogu.'],['34 NSY','Starkiller-Basis','Die Erste Ordnung schlägt zu.'],['35 NSY','Exegol','Entscheidung gegen Palpatine.']].map(([y,n,t])=>`<li tabindex="0"><b>${y}</b> ${n}<span>${t}</span></li>`).join('');
+const calm=window.matchMedia&&window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+const fxAdd=(cls,x,y,ms)=>{const d=document.createElement('i');d.className=cls;d.style.left=x+'px';d.style.top=y+'px';document.body.append(d);setTimeout(()=>d.remove(),ms)};
+setInterval(()=>{if(!calm&&!running&&!document.hidden)fxAdd('comet',Math.random()*innerWidth*.7,Math.random()*innerHeight*.4,1400)},2800);
+let lastSpark=0;addEventListener('pointermove',e=>{const c=e.target.closest&&e.target.closest('.card');if(c&&!calm){const r=c.getBoundingClientRect();c.style.setProperty('--ry',((e.clientX-r.left)/r.width-.5)*10+'deg');c.style.setProperty('--rx',(.5-(e.clientY-r.top)/r.height)*10+'deg')}
+const n=performance.now();if(!calm&&e.pointerType=='mouse'&&n-lastSpark>45&&!(e.target.closest&&e.target.closest('#stage'))){lastSpark=n;fxAdd('spark',e.clientX,e.clientY,600)}});
+addEventListener('pointerout',e=>{const c=e.target.closest&&e.target.closest('.card');if(c&&!c.contains(e.relatedTarget)){c.style.removeProperty('--rx');c.style.removeProperty('--ry')}});
+S.inv=S.inv||{};S.claimed=S.claimed||[];S.wins=S.wins||0;S.codes=S.codes||[];
+const LOOT=[['Credits','🪙','Gewöhnlich',40],['Schwertgriff','🔩','Gewöhnlich',25],['Fokuslinse','🔍','Selten',14],['Energiezelle','🔋','Selten',12],['Blauer Kyberkristall','🔷','Episch',6],['Violetter Kyberkristall','🟣','Episch',4],['Holocron-Splitter','🌟','Legendär',2]];
+const RC={Gewöhnlich:'#9aa7b5',Selten:'#36BFFF',Episch:'#b66bff',Legendär:'#FFC857'};
+function loot(n){for(let k=0;k<n;k++){let r=Math.random()*LOOT.reduce((a,l)=>a+l[3],0);const it=LOOT.find(l=>(r-=l[3])<0)||LOOT[0];S.inv[it[0]]=(S.inv[it[0]]||0)+(it[0]=='Credits'?25:1);say(`🎒 Gefunden: ${it[1]} ${it[0]} (${it[2]})`)}save()}
+const plvl=()=>1+Math.floor(S.xp/200),rankName=()=>plvl()<5?'Padawan':plvl()<10?'Jedi':'Meister';
+const bar=(v,max)=>`<div class="bar"><i style="width:${Math.min(100,v/max*100)}%"></i></div>`;
+const MIS=[['p3','Besuche 3 Planeten',()=>S.planets.length,3,50],['d1','Gewinne ein Duell',()=>S.wins,1,80],['q60','Erreiche 60 Quizpunkte',()=>Math.max(0,...Object.values(S.quiz||{})),60,80],['buy','Kaufe etwas im Shop',()=>S.own.length,1,40],['d5','Gewinne 5 Duelle',()=>S.wins,5,250],['inv','Sammle 4 verschiedene Gegenstände',()=>Object.keys(S.inv).length,4,100],['all','Entdecke alle Planeten',()=>S.planets.length,P.length,300]];
+function missions(){$('#mlist').innerHTML='';MIS.forEach(([id,t,val,max,xp])=>{const v=Math.min(val(),max),done=S.claimed.includes(id),d=document.createElement('div');d.className='panel';d.innerHTML=`<b>${t}</b>${bar(v,max)}<span>${v}/${max} · Belohnung ${xp} XP und ein Gegenstand </span><button></button>`;const b=d.querySelector('button');b.textContent=done?'✓ Erledigt':'Abholen';b.disabled=done||v<max;b.onclick=()=>{S.claimed.push(id);S.xp+=xp;loot(1);SFX.win();missions()};$('#mlist').append(d)})}
+function inventory(){$('#ilist').innerHTML=LOOT.map(([n,i,r])=>{const c=S.inv[n]||0;return`<div class="card medal${c?' got':''}" style="border-color:${RC[r]}"><span>${c?i:'❔'}</span><b>${n}</b><small style="color:${RC[r]}">${r}</small><small>Anzahl: ${c}</small></div>`}).join('')}
+function profile(){const l=plvl();$('#pstats').innerHTML=`<h3>Level ${l} · ${rankName()}</h3>${bar(S.xp%200,200)}<p>Noch ${200-S.xp%200} XP bis Level ${l+1}</p><p>XP gesamt: ${S.xp} · Duellsiege: ${S.wins}<br>Erfolge: ${S.ach.length} · Gegenstände: ${Object.keys(S.inv).length}/${LOOT.length} · Planeten: ${S.planets.length}/${P.length}</p>`;$('#pname').value=S.name||'';$('#pside').value=S.side||'Helle Seite'}
+$('#pname').oninput=()=>{S.name=$('#pname').value.slice(0,20);save()};$('#pside').onchange=()=>{S.side=$('#pside').value;save()};
+ACH.push(['Quizmeister','🧠','Mindestens 90 Quizpunkte'],['Alle Planeten entdeckt','🪐','Besuche jede Welt'],['Verbotenes Archiv','🗝️','Finde den geheimen Code']);
+function checkAch(){if(Object.values(S.quiz||{}).some(v=>v>=90))award('Quizmeister');if(S.planets.length>=P.length)award('Alle Planeten entdeckt')}
+const open_=()=>S.codes.includes('NACHTSTERN');
+function forbidden(){$('#ftext').innerHTML=open_()?'<b>+++ ZUGRIFF GEWÄHRT +++</b><br><br>Archiveintrag 1: Die ersten Jedi hüteten ihr Wissen auf Ahch-To.<br>Archiveintrag 2: Auf Exegol verbargen die Sith ihre Flotte.<br>Archiveintrag 3: Der erste Film hieß 1977 noch schlicht „Star Wars“.':'<b>+++ ZUGRIFF VERWEIGERT +++</b><br>Benötigte Berechtigung: ???<br>Versuche den Code zu finden.<br><br><small>Zwei Fragmente, ein Wort: eines ruht im Sumpf, eines reist durch die Nachrichten.</small>';$('#fform').style.display=open_()?'none':''}
+const CODES={NACHTSTERN:()=>{award('Verbotenes Archiv')},KYBER:()=>{S.inv['Blauer Kyberkristall']=(S.inv['Blauer Kyberkristall']||0)+1},MACHT:()=>{S.xp+=100}};
+document.querySelectorAll('.codeform').forEach(f=>{const inp=f.querySelector('input'),out=f.querySelector('span');f.querySelector('button').onclick=()=>{const c=inp.value.trim().toUpperCase();inp.value='';
+if(!CODES[c]){out.textContent='🤖 Bzzt! Falscher Code. Netter Versuch.';SFX.warn();return}if(S.codes.includes(c)){out.textContent='Diesen Code hast du schon benutzt.';return}S.codes.push(c);CODES[c]();save();SFX.win();out.textContent='✅ Code angenommen!';if(c=='NACHTSTERN')show('forbidden')}});
+const NEWS=['Neues Tagesangebot im Shop eingetroffen.','Die Galaxy Map verzeichnet neue Welten.','Gerücht: Ein verbotenes Archiv hinter drei Fragezeichen …','Abgefangenes Signal, zweites Fragment: STERN','Neue Missionen für junge Padawane verfügbar.','Fordere Freunde zum Online-Duell heraus.','Das Holocron öffnet sich ab 60 Punkten.'];
+let ni=0;const news=()=>{const el=$('.ticker span');if(el)el.textContent='📡 HOLONET: '+NEWS[ni++%NEWS.length]};news();setInterval(news,5000);
+function signal(){if(running||$('#arena').classList.contains('show'))return;const d=document.createElement('div');d.className='signal panel';d.innerHTML='<b>⚠️ Ein unbekanntes Signal wurde entdeckt …</b><p>Was tust du?</p><div class="row"><button>Untersuchen</button><button>Melden</button><button>Ignorieren</button></div>';
+d.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{const p=d.querySelector('p');d.querySelector('.row').innerHTML='';if(i==0){if(Math.random()<.7){loot(1);p.textContent='Du findest eine Rettungskapsel mit Fracht. Sieh ins Inventar!'}else p.textContent='Nur ein verwirrter Droide. BEEP.'}else if(i==1){S.xp+=20;save();p.textContent='Die Flotte dankt dir: +20 XP.'}else p.textContent='Das Signal verstummt … vorerst.';setTimeout(()=>d.remove(),3500)});document.body.append(d)}
+if(Math.random()<.5)setTimeout(signal,4000);
+let lastLv=plvl();setInterval(()=>{if(plvl()>lastLv){lastLv=plvl();say(`⭐ Level ${lastLv}! Du bist jetzt ${rankName()}.`);SFX.win()}},1500);
+function extra(id){if(id=='arena')document.querySelectorAll('.signal').forEach(n=>n.remove());checkAch();if(id=='mission')missions();if(id=='inv')inventory();if(id=='profil')profile();if(id=='forbidden')forbidden();if(id=='map')[...$('#planets').children].forEach((b,i)=>{const need=LOCK[P[i][0]];if(b.style)b.style.opacity=need&&plvl()<need?.45:1;b.title=need&&plvl()<need?'Gesperrt bis Level '+need:''})}
+window.homeReady=true;homeStats();
+$('#quick').onclick=()=>hyper(()=>show('arena'),900);
+show('home');say('BEEP BOOP! Willkommen. Tippe mich an.');
+</script>
+</body>
+</html>
